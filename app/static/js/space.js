@@ -1,8 +1,8 @@
-// Weltall hinter der Aufnahme: weiche Nebel und drei Ebenen Sterne. Alles wird einmal gezeichnet, danach bewegt nur noch
+// Weltall hinter der Aufnahme: zarte Nebel und drei Ebenen Sterne. Alles wird einmal gezeichnet, danach bewegt nur noch
 // css/recorder.css die Ebenen. Die Farben stehen in css/theme.css.
 
 const NEBULA = [240, 150];                       // klein genügt, vergrößert wird es weich
-const STARS = [[1500, 0.6, 0.75], [260, 1, 0.95], [70, 1.6, 1]];     // je Ebene: Anzahl bei 1440 × 900, Größe, Helligkeit
+const STARS = [[900, 0.5, 0.5], [130, 0.75, 0.65], [26, 1.1, 0.75]];     // je Ebene: Anzahl bei 1440 × 900, Größe, Helligkeit
 
 /** Zufall mit festem Anfang, damit der Himmel immer gleich aussieht. */
 function randomizer(seed) {
@@ -23,7 +23,7 @@ function clouds(random) {
     u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
     return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
   };
-  return (x, y) => 0.5 * noise(x, y) + 0.27 * noise(x * 2 + 9, y * 2 + 4) + 0.15 * noise(x * 4 + 3, y * 4 + 8) + 0.08 * noise(x * 8, y * 8);
+  return (x, y) => 0.68 * noise(x, y) + 0.25 * noise(x * 2 + 9, y * 2 + 4) + 0.07 * noise(x * 4 + 3, y * 4 + 8);
 }
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,12 +34,12 @@ function drawNebula(canvas) {
   const styles = getComputedStyle(document.documentElement);
   const colors = [1, 2, 3].map((n) => styles.getPropertyValue(`--nebula-${n}`).split(",").map(Number));
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-    const u = x / 48, v = y / 48;
-    const bend = 1.8 * (cloud(u + 20, v + 5) - 0.5), lift = 1.8 * (cloud(u + 3, v + 31) - 0.5);
+    const u = x / 64, v = y / 64;
+    const bend = 1.0 * (cloud(u + 20, v + 5) - 0.5), lift = 1.0 * (cloud(u + 3, v + 31) - 0.5);
     const amounts = [
-      0.62 * smooth(0.38, 0.86, cloud(u + bend, v + lift)),
-      0.55 * smooth(0.44, 0.84, cloud(u + 11 + lift, v + 17 + bend)),
-      0.42 * smooth(0.50, 0.78, cloud(u * 1.3 + 40 + bend, v * 1.3 + 23 - lift)),
+      0.24 * smooth(0.35, 0.95, cloud(u + bend, v + lift)),
+      0.20 * smooth(0.40, 0.95, cloud(u + 11 + lift, v + 17 + bend)),
+      0.10 * smooth(0.48, 0.92, cloud(u * 1.3 + 40 + bend, v * 1.3 + 23 - lift)),
     ];
     const rest = amounts.reduce((product, a) => product * (1 - a), 1);
     const sum = amounts[0] + amounts[1] + amounts[2] || 1;
@@ -59,7 +59,7 @@ function drawStars(canvas, [count, size, light], random) {
     const tone = ["255,255,255", "200,225,255", "226,208,255"][Math.floor(random() * 3)], alpha = light * (0.4 + 0.6 * random());
     if (size > 1) {                               // nahe Sterne haben einen weichen Hof
       const glow = context.createRadialGradient(x, y, 0, x, y, r * 6);
-      glow.addColorStop(0, `rgba(${tone},${alpha * 0.4})`);
+      glow.addColorStop(0, `rgba(${tone},${alpha * 0.25})`);
       glow.addColorStop(1, `rgba(${tone},0)`);
       context.fillStyle = glow;
       context.fillRect(x - r * 6, y - r * 6, r * 12, r * 12);

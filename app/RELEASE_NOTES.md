@@ -12,7 +12,7 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ### 0.2.1
 - Der Orbit ist jetzt eine Kugel aus Milchglas, in der Lila und Hellblau wie Tinte im Wasser verlaufen. Sie atmet ruhig wie beim Meditieren
-- Hinter der Aufnahme liegt ein Weltall mit weichen Nebeln und funkelnden Sternen
+- Hinter der Aufnahme liegt ein dezentes Weltall mit zarten Nebeln und kleinen Sternen
 - Das Symbol im Browser-Tab zeigt dieselbe Kugel. Sie atmet, solange aufgenommen wird
 - Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage
 - Behoben: Nach „Neu auswerten“ schloss sich die Ansicht rechts

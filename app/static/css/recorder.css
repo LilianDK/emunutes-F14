@@ -25,14 +25,14 @@ body.recording { overflow: hidden; }
   from { transform: translate(calc(var(--far, 1) * -1%), calc(var(--far, 1) * -0.6%)); }
   to { transform: translate(calc(var(--far, 1) * 1%), calc(var(--far, 1) * 0.6%)) scale(calc(1 + var(--far, 1) * 0.02)); }
 }
-@keyframes twinkle { from { opacity: 1; } to { opacity: 0.35; } }
+@keyframes twinkle { from { opacity: 1; } to { opacity: 0.55; } }
 .recorder > :not(.orb, .space) { position: relative; }
 
 .recorder-top { text-align: center; text-shadow: 0 0 12px var(--orb-shade), 0 0 4px var(--orb-shade); }
 .recorder-state { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.1rem; font-weight: var(--weight-bold); }
 .rec-dot.live { animation: rec-blink 1.2s ease-in-out infinite alternate; }
 .recorder.paused .rec-dot { background: var(--orb-muted); animation: none; }
-@keyframes rec-blink { from { opacity: 1; box-shadow: 0 0 12px var(--rec); } to { opacity: 0.35; } }
+@keyframes rec-blink { from { opacity: 1; box-shadow: 0 0 12px var(--rec); } to { opacity: 0.55; } }
 .recorder-time { font-size: 2.4rem; font-weight: var(--weight-brand); line-height: 1.15; font-variant-numeric: tabular-nums; }
 
 /* ---------- Mitschnitt: schiebt sich hoch wie im Terminal ---------- */
