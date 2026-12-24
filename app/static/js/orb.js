@@ -55,6 +55,7 @@ export function createOrb(canvas, getLevel, isPaused) {
   // Je Form drei Töne: beschienen, eigentliche Farbe, im Schatten
   const tones = SHAPES.map(({ color }) =>
     [`${color}-light`, color, `${color}-shade`].map((name) => theme.getPropertyValue(name).split(",").map(Number)));
+  const ink = theme.getPropertyValue("--sky-line").split(",").map(Number);
   const paint = ([red, green, blue], alpha) => `rgba(${red}, ${green}, ${blue}, ${alpha * dim})`;
   const pulse = createPulse();
   let clock = 0, last = 0, frame = 0, dim = 1;
@@ -72,16 +73,17 @@ export function createOrb(canvas, getLevel, isPaused) {
     const two = 0.60 + 0.25 * Math.sin(t * 0.43 + 1.9);
     const three = 0.42 + 0.22 * Math.sin(t * 0.57 + 4.1);
     const four = 0.12 + 0.08 * Math.sin(t * 0.71 + 2.7);
-    context.beginPath();
+    const path = new Path2D();
     for (let i = 0; i < POINTS; i++) {
       const a = (i / POINTS) * 2 * Math.PI;
       const bump = two * Math.sin(2 * a + t * 0.80 + 2.1) + three * Math.sin(3 * a - t * 1.05 + 3.7)
         + four * Math.sin(4 * a + t * 0.90 + 1);
       const wave = Math.sin(5 * a - t * 3.1) * (0.6 + 0.4 * Math.sin(a + t * 1.3));       // kleine Wellen, nur beim Sprechen
       const r = radius * (1 + wobble * bump + ripple * wave);
-      context.lineTo(x + Math.cos(a + spin) * r, y + Math.sin(a + spin) * r);
+      path.lineTo(x + Math.cos(a + spin) * r, y + Math.sin(a + spin) * r);
     }
-    context.closePath();
+    path.closePath();
+    return path;
   }
 
   function draw() {
@@ -97,29 +99,33 @@ export function createOrb(canvas, getLevel, isPaused) {
       const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
       const [light, base, shade] = tones[n];
 
-      // Körper: Licht von oben links, unten rechts im Schatten
-      const body = context.createRadialGradient(x - radius * 0.42, y - radius * 0.48, radius * 0.05, x - radius * 0.12, y - radius * 0.14, radius * 1.22);
-      body.addColorStop(0, paint(light, 0.7));
-      body.addColorStop(0.5, paint(base, 0.44));
-      body.addColorStop(0.8, paint(base, 0.44));
-      body.addColorStop(1, paint(shade, 0.6));
-      outline(x, y, radius, WOBBLE * (1 + 0.5 * voice), 0.05 * voice, clock - n * LAG, spin);
-      context.fillStyle = body;
+      // Gezeichnet statt gerendert: Farbflächen mit weichem Übergang, Licht oben links, Schatten unten rechts
+      const wobble = WOBBLE * (1 + 0.5 * voice), ripple = 0.05 * voice, t = clock - n * LAG;
+      const area = (dx, dy, size, late = 0) => outline(x + dx * radius, y + dy * radius, radius * size, wobble, ripple, t - late, spin);
+      const form = area(0, 0, 1);
+      context.save();
+      context.fillStyle = paint(shade, 0.62);
       context.shadowColor = `rgba(12, 6, 44, ${0.5 * dim})`;           // weicher Schatten auf die Formen dahinter
       context.shadowBlur = unit * 0.16;
       context.shadowOffsetX = unit * 0.035;
       context.shadowOffsetY = unit * 0.06;
-      context.fill();
+      context.fill(form);
       context.shadowColor = "transparent";
+      context.clip(form);
+      for (const [tone, alpha, dx, dy, size, late] of [
+        [base, 0.5, -0.10, -0.12, 0.97, 0.3], [base, 0.35, -0.17, -0.20, 0.84, 0.6],
+        [light, 0.16, -0.22, -0.26, 0.66, 0.8], [light, 0.2, -0.28, -0.33, 0.47, 1.0], [light, 0.34, -0.34, -0.40, 0.27, 1.2],
+      ]) {
+        context.fillStyle = paint(tone, alpha);
+        context.fill(area(dx, dy, size, late));
+      }
+      context.restore();
 
-      // Zarter heller Rand auf der Lichtseite
-      const rim = context.createLinearGradient(x - radius * 0.7, y - radius * 0.75, x + radius * 0.5, y + radius * 0.55);
-      rim.addColorStop(0, paint(light, 0.5));
-      rim.addColorStop(0.55, paint(light, 0.12));
-      rim.addColorStop(1, paint(light, 0));
-      context.strokeStyle = rim;
-      context.lineWidth = Math.max(1, unit * 0.007);
-      context.stroke();
+      // Tuschekontur: zwei leicht verschobene Umrisse, dazwischen schwillt die Linie an und ab wie bei einer Feder
+      const line = new Path2D(form);
+      line.addPath(area(-0.006, -0.008, 0.978, 0.05));
+      context.fillStyle = paint(ink, 0.85);
+      context.fill(line, "evenodd");
     });
   }
 

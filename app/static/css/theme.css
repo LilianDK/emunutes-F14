@@ -68,15 +68,16 @@
   --orb-mid: 186, 140, 255;        /* Lila: Linien */
   /* die drei atmenden Formen, je Licht, Farbe und Schatten */
   --orb-1-light: 90, 206, 236;   --orb-1: 44, 104, 240;   --orb-1-shade: 50, 44, 190;     /* hinten: Ultramarin mit Türkis */
-  --orb-2-light: 255, 214, 138;  --orb-2: 170, 104, 222;  --orb-2-shade: 44, 72, 220;     /* vorne: Gold, Flieder, Blau */
+  --orb-2-light: 255, 190, 160;  --orb-2: 170, 104, 222;  --orb-2-shade: 44, 72, 220;     /* vorne: Pfirsich, Flieder, Blau */
   --orb-3-light: 255, 196, 150;  --orb-3: 250, 118, 156;  --orb-3-shade: 160, 60, 200;    /* Mitte: Pfirsich, Rosa, Lila */
   --orb-bg: #131a4c;               /* Weltall: Grundton */
-  --sky-strength: 0.20;            /* gemalte Wolken dahinter: 0 = aus, 1 = kräftig */
-  --sky-light: 255, 238, 176;      /* Licht, Pfirsich, Rosa, Flieder, ferne Wolken */
-  --sky-peach: 255, 190, 150;
-  --sky-pink: 240, 132, 170;
+  --sky-strength: 0.24;            /* gemalte Wolken dahinter: 0 = aus, 1 = kräftig */
+  --sky-light: 255, 206, 150;      /* Licht, Koralle, Rosa, Flieder, ferne Wolken */
+  --sky-peach: 255, 150, 150;
+  --sky-pink: 236, 110, 176;
   --sky-lilac: 146, 110, 200;
   --sky-far: 104, 152, 214;
+  --sky-line: 22, 20, 74;          /* Tuschekontur */
   --orb-text: #f5f2ff;
   --orb-muted: #c6bbf5;
   --rec: #e5484d;                 /* Aufnahmepunkt */
