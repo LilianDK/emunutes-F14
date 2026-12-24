@@ -7,7 +7,7 @@ image:
     repository: docker.io/schiggyldk/emunutes-f14-app
   audio:
     repository: docker.io/schiggyldk/emunutes-f14-audio
-  tag: sha-f1a9939
+  tag: sha-2f1427e
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 # Whisper: jeder Server mit OpenAI-kompatiblem /v1/audio/transcriptions (z. B. speaches oder vLLM).
