@@ -14,6 +14,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 WS = {"X-Workspace": "a" * 32}
+THEMES = {
+    "kodierungen": [
+        {"zeit": "0:00:00", "zitat": "Der Server ist da", "paraphrase": "Server geliefert", "thema": "Neuer Server"},
+        {"zeit": "9:59:59", "zitat": "Jana schreibt die Ankündigung", "paraphrase": "Jana kündigt an", "thema": "Ankündigung"}],
+    "zusammenfassungen": [{"thema": "Neuer Server", "text": "Der Server ist da."}, {"thema": "Ankündigung", "text": "Jana schreibt sie."}],
+    "zusammenlegen": [],
+}
 CODINGS = {"kodierungen": [
     {"zeit": "0:00:00", "kategorie": "information", "zitat": "Der Server ist da", "paraphrase": "Server geliefert",
      "generalisierung": "Stand", "verantwortlich": None, "frist": None},
@@ -37,6 +44,8 @@ def data_dir(tmp_path, monkeypatch):
     """Jeder Test bekommt einen eigenen, leeren Datenordner und keine Wartezeiten."""
     import pipeline
     import storage
+    from llm import client
+    client._works.clear()
     monkeypatch.setattr(storage, "WORKSPACES_DIR", tmp_path / "workspaces")
 
     async def no_wait(_seconds):
@@ -58,7 +67,9 @@ class FakeServers:
         self.llm_requests: list[dict] = []
         self.llm_answers: list = []             # nacheinander gelieferte Antworten (dict oder str), danach passend zur Anfrage
         self.llm_status = 200
-        self.reject_json_schema = False
+        self.reject_formats: tuple = ()         # diese response_format lehnt der Server ab
+        self.reject_status = 400
+        self.endless_json = False               # im JSON-Modus kommt das Modell nicht zum Ende
         self.prompt_tokens = 2000
         self.models_status = 200
 
@@ -96,10 +107,13 @@ class FakeServers:
         self.llm_requests.append(body)
         if self.llm_status != 200:
             return httpx.Response(self.llm_status, json={"error": {"message": "kaputt"}})
-        if self.reject_json_schema and body.get("response_format", {}).get("type") == "json_schema":
-            return httpx.Response(400, json={"error": {"message": "json_schema nicht unterstützt"}})
+        mode = body.get("response_format", {}).get("type")
+        if mode in self.reject_formats:
+            return httpx.Response(self.reject_status, json={"error": {"message": f"{mode} nicht unterstützt"}})
+        if mode and self.endless_json:
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{" + " " * 50}, "finish_reason": "length"}]})
         system = body["messages"][0]["content"]
-        fitting = CODINGS if '"kodierungen"' in system else SUMMARIES if '"zusammenfassungen"' in system else REDUCTION if '"belege"' in system else OVERVIEW
+        fitting = THEMES if '"zusammenlegen"' in system else CODINGS if '"kodierungen"' in system else SUMMARIES if '"zusammenfassungen"' in system else REDUCTION if '"belege"' in system else OVERVIEW
         answer = self.llm_answers.pop(0) if self.llm_answers else fitting
         content = answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
         return httpx.Response(200, json={"choices": [{"message": {"content": content}, "finish_reason": "stop"}],

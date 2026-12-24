@@ -10,6 +10,13 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.3.0
+- Die Live-Kodierung arbeitet jetzt induktiv: Das Sprachmodell bildet während der Aufnahme selbst Themen aus dem Gesagten, ordnet neue Aussagen zu, legt ähnliche Themen zusammen und fasst jedes kurz zusammen. Zu jedem Thema stehen die Zahl der Textstellen und das jüngste Zitat
+- Das Kodierprofil (z. B. Beschluss, Aufgabe, Offene Frage) gilt für die zweite Iteration nach „Meeting beenden“
+- Steht die Kodierung still, nennt der Mitschnitt jetzt dauerhaft den Grund, zum Beispiel ein nicht anerkanntes Zertifikat. Vorher verschwand die Meldung nach jedem neuen Abschnitt
+- Behoben: Kennt der LLM-Server den JSON-Modus nicht, fragt die App ohne ihn weiter. Endlose oder unbrauchbare Antworten halten die Kodierung nicht mehr an, und ein nicht erreichbarer Server wird nach 10 Sekunden gemeldet statt nach 10 Minuten
+- HTML- und JSON-Export enthalten die Themen mit Zusammenfassung und allen Textstellen
+
 ### 0.2.2
 - Das Info-Symbol neben der Versionsnummer ist jetzt genauso hoch wie die Nummer und steht auf derselben Linie. Es ist besser anklickbar als vorher
 

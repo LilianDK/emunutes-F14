@@ -29,8 +29,8 @@ anderen Rechner aus nutzt, braucht also HTTPS davor.
 
 1. **Kodierprofil wählen**: „Besprechung“, „Auditgespräch“ oder ein eigenes.
 2. **Aufnahme starten** oder eine Datei hochladen. Während der Aufnahme atmen mehrere durchsichtige Formen. Darüber läuft der Mitschnitt hoch:
-   links die Rohfassung, in der Mitte die Kodierung der ersten Iteration, rechts je Kategorie eine Zusammenfassung, die sich
-   laufend aktualisiert. „Erkennung“ zeigt, wie sicher Whisper zuletzt war.
+   links die Rohfassung, in der Mitte die Kodierung der ersten Iteration, rechts die Themen, die das LLM daraus bildet, je mit
+   kurzer Zusammenfassung und Textstelle. Steht die Kodierung still, nennt die mittlere Spalte den Grund. „Erkennung“ zeigt, wie sicher Whisper zuletzt war.
    „Verkleinern“ macht die übrige App während der Aufnahme bedienbar.
 3. **Meeting beenden** startet die zweite Iteration und das Protokoll.
 4. **Prüfen**: Jede Aussage hat eine Zeitmarke. Ein Klick darauf öffnet die Stelle in der Rohfassung.
@@ -42,13 +42,14 @@ Rohfassung, Kodierungen und Protokoll endgültig weg.
 
 ## Kodierung nach Mayring
 
-Die App folgt der zusammenfassenden Inhaltsanalyse und verbindet vorgegebene Kategorien mit einem Leitfaden:
+Die App verbindet beide Wege der Inhaltsanalyse: Während der Aufnahme bildet sie Themen induktiv aus dem Material, danach
+kodiert sie das ganze Gespräch nach den vorgegebenen Kategorien des Kodierprofils.
 
 | Schritt | Wann | Was passiert |
 |---|---|---|
-| Erste Iteration | während der Aufnahme | Jede Textstelle bekommt eine Kategorie, dazu Paraphrase und Generalisierung (Kernaussage) |
-| Zweite Iteration | nach „Meeting beenden“ | Das ganze Material wird mit dem Ergebnis der ersten Iteration noch einmal kodiert |
-| Je Kategorie | nach jeder Kodierung | Kurze Zusammenfassung jeder Kategorie, während der Aufnahme fortgeschrieben, nach der zweiten Iteration neu erstellt |
+| Erste Iteration | während der Aufnahme | Jede Aussage wird paraphrasiert und einem Thema zugeordnet. Themen entstehen aus dem Gespräch, ähnliche werden zusammengelegt, jedes hat eine kurze Zusammenfassung |
+| Zweite Iteration | nach „Meeting beenden“ | Das ganze Material wird nach dem Kodierprofil kodiert, die erste Iteration dient als Hilfe |
+| Je Kategorie | danach | Kurze Zusammenfassung jeder Kategorie |
 | Reduktion | danach | Doppelte und bedeutungsgleiche Aussagen werden zusammengefasst, daraus entsteht das Protokoll |
 
 Fallen bei der Reduktion Beschlüsse, Aufgaben oder offene Fragen weg, ergänzt die App sie wieder. Zitate, die nicht in der
@@ -63,8 +64,8 @@ Ein Profil besteht aus Kategorien und einem System-Prompt. Zu jeder Kategorie ge
 Kodierregel und die Form im Protokoll (Liste, Aufgaben mit Zuständigen und Frist, Themen). Die beiden Vorlagen lassen sich
 anpassen und zurücksetzen, eigene Profile kommen dazu.
 
-„Neu auswerten“ wendet ein Profil auf ein vorhandenes Gespräch an. Bei gleichem Profil läuft nur die zweite Iteration neu,
-bei einem anderen Profil laufen beide.
+„Neu auswerten“ wendet ein Profil auf ein vorhandenes Gespräch an. Nur die zweite Iteration läuft neu, die Themen bleiben.
+Gespräche aus Versionen vor 0.3.0 bekommen Themen, wenn sie mit einem anderen Profil neu ausgewertet werden.
 
 Profile und Gespräche gelten je Browser. Die App hat keine Anmeldung: Die Oberfläche erzeugt eine zufällige Kennung und
 schickt sie als Header `X-Workspace` mit. **Sie trennt die Daten, ist aber kein Zugriffsschutz.** Wer die Browserdaten
@@ -120,6 +121,10 @@ setzen (im mitgelieferten Container schon eingestellt) oder `LLM_MAX_CHARS` verk
 geht, `WHISPER_VERIFY_TLS=false` oder `LLM_VERIFY_TLS=false` setzen. Die App prüft dann nicht mehr, ob wirklich der eigene
 Server antwortet.
 
+**Die Live-Kodierung bleibt leer?** Die mittlere Spalte nennt den Grund. Häufig sind ein internes Zertifikat (siehe oben), eine
+falsche `LLM_BASE_URL` (mit `/v1` am Ende) oder ein falscher Modellname. Im Log der App steht dazu eine Zeile
+`Live-Kodierung: …`.
+
 ## Einstellungen
 
 Alle Werte stehen mit Erklärung in [`.env.example`](.env.example), im Cluster unter `whisper.*`, `llm.*` und `langfuse.*` in
@@ -131,7 +136,7 @@ den Helm-Werten.
 | `WHISPER_CHUNK_SECONDS` | 300 | Länge der Abschnitte bei hochgeladenen Dateien |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Port 11434, `gemma4` | LLM-Server |
 | `LLM_MAX_CHARS` | 12000 | Größe der Abschnitte für die Kodierung |
-| `LLM_JSON_MODE` | true | `false`, falls der Server `response_format` nicht unterstützt |
+| `LLM_JSON_MODE` | true | `false` fragt immer ohne `response_format`. Kennt der Server es nicht, merkt die App das selbst |
 | `MAX_UPLOAD_MB` | 1000 | größte erlaubte Datei |
 | `LANGFUSE_LOG_CONTENT` | false | `true` schickt Gesprächsinhalte an Langfuse |
 

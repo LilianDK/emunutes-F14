@@ -51,8 +51,8 @@
 <div class="page-head">
   <h1>Besprechungsprotokoll</h1>
   <p class="lead">emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsanalyse nach Mayring und erstellt daraus ein
-    Protokoll. Während der Aufnahme sehen Sie die Rohfassung und die erste Kodierung live. Nach „Meeting beenden“ prüft eine zweite
-    Iteration das ganze Material. Whisper und das Sprachmodell können Fehler machen, prüfen Sie das Ergebnis deshalb vor der Weitergabe.
+    Protokoll. Während der Aufnahme sehen Sie live die Rohfassung und die Themen, die daraus entstehen. Nach „Meeting beenden“ kodiert eine
+    zweite Iteration das ganze Material nach dem Kodierprofil. Whisper und das Sprachmodell können Fehler machen, prüfen Sie das Ergebnis deshalb vor der Weitergabe.
     Jede Aussage verweist auf ihre Textstelle. emunutes-F14 ist ein Prototyp, Funktionen und gespeicherte Daten können sich noch
     ändern.</p>
 </div>
@@ -102,7 +102,7 @@
         <span class="acc-caret">▸</span> Kodierprofile <span id="profile-current" class="acc-meta label"></span>
       </button>
       <div id="profiles-box" class="acc-body" hidden>
-        <p class="hint">Ein Kodierprofil legt fest, wonach das Gespräch ausgewertet wird. Jede Kategorie hat nach Mayring eine Definition, ein Ankerbeispiel und eine Kodierregel. Die Vorlagen lassen sich anpassen, eigene Profile kommen dazu. Profile gelten für diesen Browser.</p>
+        <p class="hint">Ein Kodierprofil legt fest, wonach das Gespräch nach „Meeting beenden“ ausgewertet wird. Die Themen während der Aufnahme bildet das LLM frei aus dem Gesagten. Jede Kategorie hat nach Mayring eine Definition, ein Ankerbeispiel und eine Kodierregel. Die Vorlagen lassen sich anpassen, eigene Profile kommen dazu. Profile gelten für diesen Browser.</p>
         <div id="profile-form">
           <label><span class="field-name">Profil bearbeiten</span><select id="p-select" class="input"></select></label>
           <div class="fields profile-names">
@@ -175,8 +175,8 @@
   </div>
   <div class="log">
     <section class="log-side" aria-label="Rohfassung"><h2 class="label">Rohfassung</h2><div id="log-raw" class="log-pane" tabindex="0"></div></section>
-    <section class="log-side" aria-label="Kodierung"><h2 class="label">Kodierung, 1. Iteration · <span id="log-profile"></span></h2><div id="log-codes" class="log-pane" tabindex="0"></div></section>
-    <section class="log-side" aria-label="Zusammenfassung je Kategorie"><h2 class="label">Je Kategorie zusammengefasst</h2><div id="log-summaries" class="log-summaries" tabindex="0"></div></section>
+    <section class="log-side" aria-label="Kodierung"><h2 class="label">Kodierung, 1. Iteration</h2><div id="log-codes" class="log-pane" tabindex="0"></div><p id="log-status" class="log-status" role="status"></p></section>
+    <section class="log-side" aria-label="Themen"><h2 class="label">Themen im Gespräch</h2><div id="log-themes" class="log-summaries" tabindex="0"></div></section>
   </div>
   <div class="recorder-panel">
     <div class="recorder-signal">

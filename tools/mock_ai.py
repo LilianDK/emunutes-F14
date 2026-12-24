@@ -4,6 +4,7 @@ Start: uvicorn tools.mock_ai:app --port 11434
 Dann WHISPER_BASE_URL=http://localhost:11434/v1, WHISPER_MODEL=mock-whisper,
      LLM_BASE_URL=http://localhost:11434/v1, LLM_MODEL=mock-llm.
 MOCK_DELAY=3 verzögert jede Antwort um 3 Sekunden. Whisper liefert reihum feste Sätze, das LLM kodiert sie nach Stichwörtern.
+MOCK_LLM=kaputt lässt das LLM mit einem Fehler antworten, um die Meldung im Mitschnitt zu sehen.
 """
 import asyncio
 import json
@@ -11,6 +12,7 @@ import os
 import re
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
 DELAY = float(os.getenv("MOCK_DELAY", "0"))
@@ -46,6 +48,27 @@ async def transcriptions(file: UploadFile = File(...), model: str = Form(...), r
     return {"text": " ".join(texts), "segments": [
         {"start": i * step, "end": (i + 1) * step - 0.1, "text": " " + t, "avg_logprob": (-0.2, -0.25, -0.6)[(_calls + i) % 3], "no_speech_prob": 0.01}
         for i, t in enumerate(texts)]}
+
+
+THEMES = ["Umzug auf den neuen Server", "Umzug auf den neuen Server", "Termin", "Ankündigung", "Bereitschaft am Wochenende", "Alte Festplatten"]
+
+
+def _themes(user: str) -> dict:
+    """Sätze nach fester Zuordnung zu Themen; „Termin“ geht im Umzug auf, sobald es „Ankündigung“ gibt."""
+    known = {name: number for number, name in re.findall(r"^(T\d+) \| ([^|]+) \|", user, re.M)}
+    old = {name: text for name, text in re.findall(r"^T\d+ \| ([^|]+) \| (.*)$", user, re.M)}
+    codings, texts = [], {}
+    for time, text in re.findall(r"\[(\d+:\d\d:\d\d)\] (.*)", user.split("ABSCHNITT:", 1)[1]):
+        for (sentence, _, paraphrase, _), theme in zip(SENTENCES, THEMES):
+            if sentence in text:
+                theme = theme if theme in known or theme != "Termin" or "Ankündigung" not in known else THEMES[0]
+                codings.append({"zeit": time, "zitat": sentence, "paraphrase": paraphrase, "thema": known.get(theme, theme)})
+                before = texts.get(theme, old.get(theme, ""))
+                texts[theme] = before if paraphrase in before else f"{before} {paraphrase.rstrip('?.')}.".strip()
+    merge = {"Termin", "Ankündigung", THEMES[0]} <= set(known)
+    return {"kodierungen": codings, "zusammenfassungen": [{"thema": known.get(t, t), "text": s} for t, s in texts.items()],
+            "zusammenlegen": [{"themen": [known[THEMES[0]], known["Termin"]], "name": THEMES[0],
+                               "text": f"{texts.get(THEMES[0], old[THEMES[0]])} {old['Termin']}"}] if merge else []}
 
 
 def _codings(user: str, allowed: list[str]) -> list[dict]:
@@ -92,10 +115,14 @@ def _reduction(user: str, properties: dict) -> dict:
 @app.post("/v1/chat/completions")
 async def chat(req: Request):
     await asyncio.sleep(DELAY)
+    if os.getenv("MOCK_LLM") == "kaputt":
+        return JSONResponse({"error": {"message": "Modell nicht geladen"}}, 503)
     body = await req.json()
     properties = body.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {})
     user = body["messages"][-1]["content"]
-    if "kodierungen" in properties:
+    if "zusammenlegen" in properties:
+        out = _themes(user)
+    elif "kodierungen" in properties:
         out = {"kodierungen": _codings(user, properties["kodierungen"]["items"]["properties"]["kategorie"]["enum"])}
     elif "zusammenfassungen" in properties:
         out = {"zusammenfassungen": _summaries(user, list(properties["zusammenfassungen"]["properties"]))}

@@ -6,6 +6,8 @@ import httpx
 import api_key
 import config
 
+CONNECT_TIMEOUT = 10   # Sekunden; die Antwort selbst darf viel länger dauern
+
 
 @dataclass(frozen=True)
 class Connection:
@@ -21,7 +23,7 @@ class Connection:
         return api_key.headers(self.api_key, f"{self.prefix}_API_KEY")
 
     def client(self, timeout: float) -> httpx.AsyncClient:
-        return httpx.AsyncClient(timeout=timeout, verify=self.verify_tls)
+        return httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=min(timeout, CONNECT_TIMEOUT)), verify=self.verify_tls)
 
     @property
     def certificate_hint(self) -> str:
@@ -80,6 +82,8 @@ def error_text(exc: Exception, c: Connection) -> str:
         if status == 413:
             return f"{c.label}-Fehler 413: Der Abschnitt ist dem Server zu groß. WHISPER_CHUNK_SECONDS verkleinern."
         return f"{c.label}-Fehler {status}: {text}"
+    if isinstance(exc, httpx.ConnectTimeout):
+        return f"{c.label} nicht erreichbar: keine Verbindung innerhalb von {CONNECT_TIMEOUT} Sekunden. {c.prefix}_BASE_URL und Netzwerk prüfen."
     if isinstance(exc, httpx.TimeoutException):
         return f"{c.label} hat nicht rechtzeitig geantwortet ({c.prefix}_TIMEOUT erhöhen oder kleineres Modell nutzen)."
     if isinstance(exc, httpx.HTTPError):

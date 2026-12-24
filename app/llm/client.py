@@ -10,27 +10,44 @@ from transcript import as_text
 
 from .answer import join, parse_json, read_codings, read_overview, read_reduction, read_summaries
 from .prompts import (coding_format, coding_messages, overview_format, overview_messages, reduction_format, reduction_messages,
-                      response_schema, summary_format, summary_messages)
+                      response_schema, summary_format, summary_messages, theme_format, theme_messages)
+from .themes import read_themes
 
 CONTEXT_CHARS = 1500   # so viel Text davor bekommt das LLM als Kontexteinheit mit
+THEME_TOKENS = 4000    # Grenze der Antwort beim Mitschnitt: Manche Modelle hören im JSON-Modus sonst nicht auf (nur noch Leerzeichen)
+
+# Antwortformat, das ein Server versteht: vom strengsten zum einfachsten. Was funktioniert hat, bleibt gemerkt.
+_FORMATS = ("json_schema", "json_object", None)
+_works: dict[tuple[str, str], int] = {}
+
+
+class BadAnswer(ValueError):
+    """Das Modell hat auch auf Nachfrage nicht im verlangten Format geantwortet."""
+
+
+async def find_themes(c: Connection, it: dict, meeting: dict, paragraphs: list[dict], context: list[dict],
+                      notes: list[str]) -> tuple[list[dict], list[dict]]:
+    """Erste Iteration: einen Abschnitt kodieren und die Themen fortschreiben. Kodierung und Zusammenfassung kommen in einer
+    Antwort, damit der Mitschnitt Schritt hält. Liefert Themen und Kodierungen im neuen Stand."""
+    schema, rule = theme_format()
+    messages = theme_messages(it["profile"]["system_prompt"], rule, meeting, as_text(paragraphs),
+                              as_text(context)[-CONTEXT_CHARS:], it["themes"])
+    async with c.client(config.LLM_TIMEOUT) as client:
+        return await _ask(client, c, "themen", messages, schema, rule,
+                          lambda data: read_themes(data, paragraphs, it["themes"], it["codings"]), notes, THEME_TOKENS)
 
 
 async def code(c: Connection, profile: dict, meeting: dict, paragraphs: list[dict], context: list[dict],
-               notes: list[str], first: list[dict] | None = None) -> list[dict]:
-    """Einen Abschnitt kodieren. first: Ergebnis der ersten Iteration für diesen Abschnitt, dann wird es überarbeitet."""
+               notes: list[str], first: list[dict], names: dict[str, str]) -> list[dict]:
+    """Zweite Iteration: einen Abschnitt nach dem Kategoriensystem kodieren. first: Ergebnis der ersten Iteration für diesen
+    Abschnitt, names: Namen ihrer Themen."""
     categories, system_prompt = profile["categories"], profile["system_prompt"]
     schema, rule = coding_format(categories)
-    before = as_text(context)[-CONTEXT_CHARS:]
-    earlier = None if first is None else "\n".join(_line(k) for k in first)
+    earlier = "\n".join(_line({**k, "kategorie": names.get(k["kategorie"], k["kategorie"])}) for k in first)
     async with c.client(config.LLM_TIMEOUT) as client:
-        return await _ask(client, c, "kodierung-1" if first is None else "kodierung-2",
-                          coding_messages(system_prompt, rule, meeting, as_text(paragraphs), before, earlier), schema, rule,
-                          lambda data: read_codings(data, paragraphs, categories), notes)
-
-
-def outdated(it: dict) -> bool:
-    """Fehlen in den Zusammenfassungen je Kategorie noch Kodierungen?"""
-    return sum(s["anzahl"] for s in it.get("summaries", [])) < len(it["codings"])
+        return await _ask(client, c, "kodierung-2",
+                          coding_messages(system_prompt, rule, meeting, as_text(paragraphs), as_text(context)[-CONTEXT_CHARS:], earlier),
+                          schema, rule, lambda data: read_codings(data, paragraphs, categories), notes)
 
 
 async def summarize(c: Connection, it: dict, meeting: dict, notes: list[str]) -> list[dict]:
@@ -70,15 +87,15 @@ def _sentence(k: dict) -> str:
     return text if text.endswith((".", "!", "?")) else f"{text}."
 
 
-async def reduce(c: Connection, profile: dict, meeting: dict, codings: list[dict], notes: list[str]) -> dict:
-    """Protokoll aus den Kodierungen der zweiten Iteration."""
+async def reduce(c: Connection, profile: dict, meeting: dict, codings: list[dict], notes: list[str], themes: list[str] = ()) -> dict:
+    """Protokoll aus den Kodierungen der zweiten Iteration. themes: Namen der Themen aus der ersten."""
     if not codings:
         empty = {"titel": "", "zusammenfassung": "In der Aufnahme wurden keine Aussagen gefunden, die zu den Kategorien passen."}
         return {**empty, "themen": [], "listen": []}
     categories, system_prompt = profile["categories"], profile["system_prompt"]
     schema, rule = reduction_format(categories)
     async with c.client(config.LLM_TIMEOUT) as client:
-        reduced = [await _ask(client, c, "reduktion", reduction_messages(system_prompt, rule, meeting, "\n".join(lines)), schema, rule,
+        reduced = [await _ask(client, c, "reduktion", reduction_messages(system_prompt, rule, meeting, "\n".join(lines), themes), schema, rule,
                               lambda data, numbers=numbers: read_reduction(data, codings, numbers, categories), notes)
                    for numbers, lines in _batches(codings)]
         if len(reduced) == 1:
@@ -110,33 +127,43 @@ def _batches(codings: list[dict]) -> list[tuple[list[int], list[str]]]:
     return batches
 
 
-async def _ask(client: httpx.AsyncClient, c: Connection, name: str, messages: list[dict], schema: dict, rule: str, read, notes: list[str]):
+async def _ask(client: httpx.AsyncClient, c: Connection, name: str, messages: list[dict], schema: dict, rule: str, read,
+               notes: list[str], max_tokens: int | None = None):
     payload = {"model": c.model, "messages": messages, "temperature": config.LLM_TEMPERATURE}
-    if config.LLM_JSON_MODE:
-        payload["response_format"] = response_schema(schema)
+    if max_tokens:
+        payload["max_tokens"] = max_tokens
     with tracing.observe(f"llm-{name}", as_type="generation", model=c.model, input=tracing.content(messages),
                          model_parameters={"temperature": config.LLM_TEMPERATURE},
                          metadata={"chars": sum(len(m["content"]) for m in messages)}) as gen:
-        data = await _complete(client, c, payload)
+        data = await _complete(client, c, payload, schema)
         try:
             result = read(parse_json(_content(data)))
         except ValueError:
-            # Modell hat ein eigenes Format erfunden: einmal mit klarer Korrektur nachfragen
-            payload["messages"] = messages + [
-                {"role": "assistant", "content": _content(data)},
-                {"role": "user", "content": "Diese Antwort hat das falsche Format. " + rule}]
-            data = await _complete(client, c, payload)
+            endless = _cut_off(data)
+            if endless:   # im JSON-Modus nicht zum Ende gekommen: dieselbe Frage ohne response_format
+                data = await _complete(client, c, payload, None)
+            else:         # Modell hat ein eigenes Format erfunden: einmal mit klarer Korrektur nachfragen
+                payload["messages"] = messages + [
+                    {"role": "assistant", "content": _content(data)},
+                    {"role": "user", "content": "Diese Antwort hat das falsche Format. " + rule}]
+                data = await _complete(client, c, payload, schema)
             try:
                 result = read(parse_json(_content(data)))
-            except ValueError:
-                if data["choices"][0].get("finish_reason") == "length":
-                    raise ValueError("abgeschnitten, das Kontextfenster des Modells ist zu klein. LLM_MAX_CHARS verkleinern "
-                                     "oder den Kontext am Server vergrößern")
-                raise
+            except ValueError as exc:
+                if _cut_off(data):
+                    raise BadAnswer("abgeschnitten, das Kontextfenster des Modells ist zu klein. LLM_MAX_CHARS verkleinern "
+                                    "oder den Kontext am Server vergrößern")
+                raise BadAnswer(str(exc))
+            if endless:
+                _works[c.base_url, c.model] = len(_FORMATS) - 1
         usage = data.get("usage") or {}
         gen.update(output=tracing.content(_content(data)), usage_details=_usage(usage))
     _check_truncation(usage, messages, notes)
     return result
+
+
+def _cut_off(data: dict) -> bool:
+    return data["choices"][0].get("finish_reason") == "length"
 
 
 def _check_truncation(usage: dict, messages: list[dict], notes: list[str]) -> None:
@@ -160,14 +187,21 @@ def _usage(usage: dict) -> dict | None:
     return {k: v for k, v in pairs.items() if isinstance(v, int)} or None
 
 
-async def _complete(client: httpx.AsyncClient, c: Connection, payload: dict) -> dict:
-    async def post():
+async def _complete(client: httpx.AsyncClient, c: Connection, payload: dict, schema: dict | None) -> dict:
+    """schema: None = ohne response_format fragen."""
+    server = c.base_url, c.model
+    plain = len(_FORMATS) - 1
+    start = _works.get(server, 0) if config.LLM_JSON_MODE and schema else plain
+    for i in range(start, plain + 1):
+        body = dict(payload)
+        if _FORMATS[i]:
+            body["response_format"] = response_schema(schema) if _FORMATS[i] == "json_schema" else {"type": _FORMATS[i]}
         async with gate.llm:
-            return await client.post(f"{c.base_url}/chat/completions", json=payload, headers=c.headers())
-
-    r = await post()
-    if r.status_code in (400, 422) and payload.get("response_format", {}).get("type") == "json_schema":
-        payload["response_format"] = {"type": "json_object"}  # Server kennt kein JSON-Schema: einfacher JSON-Modus
-        r = await post()
+            r = await client.post(f"{c.base_url}/chat/completions", json=body, headers=c.headers())
+        # Unbekanntes response_format melden Server verschieden, manche auch mit 500: dann das einfachere versuchen
+        if r.status_code not in (400, 422, 500, 501) or i == plain:
+            break
     r.raise_for_status()
+    if i > start:
+        _works[server] = i
     return r.json()

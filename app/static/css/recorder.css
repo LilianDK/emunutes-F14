@@ -54,14 +54,18 @@ body.recording { overflow: hidden; }
 .log-line time { color: var(--orb-muted); }
 .log-line .weak { color: var(--orb-muted); font-style: italic; }
 .log-rest { opacity: 0; }
-.log-more { display: block; color: var(--orb-muted); }
+.log-status { margin: var(--space-2) 0 0; padding: 4px 8px; border-radius: 6px; background: rgba(26, 20, 63, 0.72); color: var(--orb-muted); font-family: var(--font-sans); overflow-wrap: anywhere; }
+.log-status:empty { display: none; }
+.log-status.warn { color: #ffc27a; }
 .log .cat { font-family: var(--font-sans); background: rgba(24, 18, 62, 0.7); }
 
-/* Zusammenfassung je Kategorie: feste Plätze, nur der Text wechselt */
+/* Themen: Name, Zusammenfassung, jüngste Textstelle */
 .log-summaries { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(var(--orb-mid), 0.4) transparent; }
 .log-summary { margin-bottom: var(--space-2); padding: 5px 8px; border-radius: 6px; background: rgba(26, 20, 63, 0.72); text-shadow: var(--log-shadow); }
 .log-summary p { margin: var(--space-1) 0 0; font-family: var(--font-sans); overflow-wrap: anywhere; }
-.log-summary.empty p { color: var(--orb-muted); font-style: italic; }
+.log-summary .log-quote { color: var(--orb-muted); font-size: var(--text-sm); }
+.log-summary .log-quote:empty { display: none; }
+.log-count { color: var(--orb-muted); font-family: var(--font-sans); font-size: var(--text-xs); }
 
 /* ---------- Pegel, Erkennung, Knöpfe ---------- */
 .recorder-panel { text-align: center; text-shadow: 0 0 8px var(--orb-shade); }

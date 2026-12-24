@@ -6,7 +6,6 @@ import { api } from "./api.js";
 import { breatheIcon } from "./favicon.js";
 import { startLog } from "./livelog.js";
 import { createOrb } from "./orb.js";
-import { selectedProfile } from "./profiles.js";
 import { Segmenter, toWav } from "./segmenter.js";
 import { PartSender } from "./sender.js";
 import { showSpace } from "./space.js";
@@ -35,7 +34,8 @@ function note(s, now) {
   if (s.sender.failures > 1) return "Verbindung zum Server unterbrochen. Die Aufnahme läuft weiter und wird nachgereicht.";
   if (s.since && now - Math.max(s.heard, s.since) > QUIET_SECONDS * 1000) return "Es kommt kein Ton an. Bitte das Mikrofon prüfen.";
   if (now - s.clipped < 5000) return "Der Ton ist übersteuert. Bitte das Mikrofon weiter weg stellen oder leiser stellen.";
-  return s.live.error || "";
+  if (s.live.error) return s.live.error;
+  return s.live.coding_error ? "Die Kodierung steht gerade still. Die Aufnahme läuft weiter, Fehlendes wird später nachgeholt." : "";
 }
 
 function tick() {
@@ -119,7 +119,7 @@ async function start() {
   showSpace($("space"));
   s.icon = breatheIcon(() => !s.since);
   s.orb = createOrb($("orb"), () => (s.since ? level(s) : 0), () => !s.since);
-  s.log = startLog(selectedProfile(), () => s.sender.id, (live) => { s.live = live; });
+  s.log = startLog(() => s.sender.id, (live) => { s.live = live; });
   s.timer = setInterval(tick, 100);
   tick();
 }

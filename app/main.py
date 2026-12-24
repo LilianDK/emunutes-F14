@@ -33,6 +33,7 @@ import audio_client
 import config
 import connection
 import export
+import llm
 import pipeline
 import profiles
 import storage
@@ -71,11 +72,11 @@ def healthz():
 
 @app.get("/api/health")
 async def health():
-    audio, whisper, llm = await asyncio.gather(
+    audio, whisper, language_model = await asyncio.gather(
         audio_client.check(), connection.check(connection.whisper()), connection.check(connection.llm()))
     return {"app": "ok", "version": VERSION, "build": BUILD, "tracing": tracing.enabled(),
             "tracing_content": config.LANGFUSE_LOG_CONTENT, "max_upload_mb": config.MAX_UPLOAD_MB,
-            "audio": audio, "whisper": whisper, "llm": llm}
+            "audio": audio, "whisper": whisper, "llm": language_model}
 
 
 @app.get("/api/release-notes")
@@ -236,11 +237,12 @@ async def add_part(meeting_id: MeetingId, index: int, request: Request, workspac
 @app.get("/api/recordings/{meeting_id}/live")
 def live(meeting_id: MeetingId, workspace: Workspace, paragraphs: int = Query(0, ge=0), codings: int = Query(0, ge=0)):
     """Mitschnitt: was seit den schon bekannten Absätzen und Kodierungen dazugekommen ist,
-    dazu der aktuelle Stand der Zusammenfassung je Kategorie."""
+    dazu alle Themen im aktuellen Stand und der Grund, falls gerade nichts kodiert wird."""
     meeting = _meeting(workspace, meeting_id)
-    first = meeting["iterations"][0] if meeting["iterations"] else {"codings": []}
+    first = meeting["iterations"][0] if meeting["iterations"] else {"codings": [], "themes": []}
     return {"transcript": meeting["transcript"][paragraphs:], "codings": first["codings"][codings:],
-            "summaries": first.get("summaries", []), "error": meeting["live_error"],
+            "themes": llm.evidence(first), "error": meeting["live_error"],
+            "coding_error": meeting.get("coding_error"), "empty": meeting.get("empty", False),
             "waiting": len(meeting["parts"]) - meeting["parts_done"], "uncoded": len(meeting["transcript"]) - meeting["coded"]}
 
 

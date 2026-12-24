@@ -2,7 +2,7 @@
 import { $, download, errorHtml, esc, timecode } from "./dom.js";
 import { api } from "./api.js";
 import { isRunning, state } from "./state.js";
-import { categoryTag, duty } from "./categories.js";
+import { codingTag, duty } from "./categories.js";
 import { profileOptions } from "./profiles.js";
 import { isRecording } from "./recorder.js";
 import { TRASH, confirmHtml, remove, title } from "./remove.js";
@@ -35,14 +35,15 @@ function minutesHtml(m) {
 function codingHtml(it, k) {
   const details = [k.zitat && `<q>${esc(k.zitat)}</q>${k.belegt ? "" : " (nicht wörtlich in der Rohfassung)"}`,
     k.generalisierung && `Kernaussage: ${esc(k.generalisierung)}`].filter(Boolean).join("<br>");
-  return `<details class="coding"><summary>${categoryTag(it.profile, k.kategorie)} ${esc(k.paraphrase)}${duty(k) ? ` <span class="sub">${duty(k)}</span>` : ""}</summary><p>${details}</p></details>`;
+  return `<details class="coding"><summary>${codingTag(it, k.kategorie)} ${esc(k.paraphrase)}${duty(k) ? ` <span class="sub">${duty(k)}</span>` : ""}</summary><p>${details}</p></details>`;
 }
 
-/** Je Kategorie eine Zusammenfassung, immer zur gezeigten Iteration. */
+/** Je Thema (1. Iteration) oder je Kategorie (2.) eine Zusammenfassung, immer zur gezeigten Iteration. */
 function summariesHtml(it) {
-  if (!it?.summaries?.length) return "";
-  return `<section class="summaries"><h3 class="label">Je Kategorie zusammengefasst</h3>${it.summaries.map((s) =>
-    `<div>${categoryTag(it.profile, s.kategorie)}<p>${esc(s.text)}</p></div>`).join("")}</section>`;
+  const summaries = it?.themes ? it.themes.map((t) => ({ kategorie: t.key, text: t.text })) : it?.summaries;
+  if (!summaries?.length) return "";
+  return `<section class="summaries"><h3 class="label">${it.themes ? "Themen im Gespräch" : "Je Kategorie zusammengefasst"}</h3>${summaries.map((s) =>
+    `<div>${codingTag(it, s.kategorie)}<p>${esc(s.text)}</p></div>`).join("")}</section>`;
 }
 
 /** Rohfassung links, die Kodierung derselben Stelle rechts daneben. */

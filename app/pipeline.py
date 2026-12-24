@@ -1,7 +1,7 @@
 """Besprechungen verarbeiten: Abschnitte der Aufnahme -> Whisper -> Rohfassung -> Kodierung nach Mayring -> Protokoll.
 
 Eine Aufnahme aus dem Browser kommt laufend in kurzen Abschnitten an (add_part). Whisper schreibt sofort mit, und die erste
-Iteration der Kodierung läuft nebenher. Mit „Meeting beenden“ folgt als Batch die zweite Iteration und daraus das Protokoll.
+Iteration bildet nebenher Themen aus dem Gesagten. Mit „Meeting beenden“ folgt als Batch die zweite Iteration und daraus das Protokoll.
 Eine hochgeladene Datei zerlegt der Audio-Dienst (start_upload), danach ist der Ablauf derselbe.
 
 Je Besprechung gibt es einen Arbeiter für Whisper (_process) und einen für die erste Iteration (_code_first). Beide arbeiten
@@ -30,6 +30,7 @@ import whisper
 
 log = logging.getLogger("emunutes")
 MAX_WHISPER_PROMPT = 600   # Whisper wertet nur rund 220 Tokens aus
+FIRST_CHARS = 6000         # so viel Text höchstens auf einmal in der ersten Iteration, das sind gut 5 Minuten
 SILENCE_PEAK = 100         # wie im Audio-Dienst: darunter ist ein Abschnitt praktisch stumm
 
 _tasks: dict[tuple[str, str, str], asyncio.Task] = {}   # (Art, Browser, Besprechung) -> laufender Arbeiter
@@ -138,10 +139,11 @@ def add_part(workspace: str, meeting: dict, index: int, start: float, wav: bytes
 
 
 def process(workspace: str, meeting: dict, **changes) -> dict:
-    """Alles nachholen, was noch fehlt, und zweite Iteration und Protokoll (neu) erstellen. Mit einem anderen Profil beginnt
-    auch die erste Iteration von vorn, weil ihre Kategorien nicht mehr passen."""
+    """Alles nachholen, was noch fehlt, und zweite Iteration und Protokoll (neu) erstellen. Die Themen der
+    ersten Iteration hängen nicht am Profil und bleiben. Nur alte Besprechungen (vor 0.3.0) sind schon in der ersten nach dem
+    Profil kodiert und beginnen mit einem anderen von vorn."""
     meeting_id = meeting["id"]
-    if changes.get("profile", meeting["profile"]) != meeting["profile"]:
+    if changes.get("profile", meeting["profile"]) != meeting["profile"] and "themes" not in (meeting["iterations"] or [{}])[0]:
         changes.update(coded=0, iterations=[])
     meeting = storage.update_meeting(workspace, meeting_id, status="wartet", error=None, progress=None, **changes)
     _kick("process", workspace, meeting_id, _process)
@@ -222,54 +224,55 @@ async def _code_alongside(workspace: str, meeting_id: str, update) -> None:
     Versuch. Nach der Aufnahme holt _finish_first_iteration Fehlendes nach und meldet den Fehler."""
     try:
         await _code_first(workspace, meeting_id, update)
-    except Failed:
-        if update()["status"] == "aufnahme":
-            raise
+    except Deleted:
+        raise
+    except Exception as exc:
+        if not isinstance(exc, Failed):
+            log.exception("Live-Kodierung fehlgeschlagen")
+        text = str(exc) if isinstance(exc, Failed) else "Unerwarteter Fehler, Einzelheiten stehen im Log der App."
+        update(coding_error=text)
 
 
 async def _code_first(workspace: str, meeting_id: str, update) -> None:
-    """Erste Iteration: kodieren, was seit dem letzten Mal dazugekommen ist. Kommt das LLM nicht hinterher, wird der
-    nächste Abschnitt einfach länger."""
+    """Erste Iteration: Themen aus dem bilden, was seit dem letzten Mal dazugekommen ist. Kommt das LLM nicht hinterher, wird
+    der nächste Abschnitt einfach länger. Eine unbrauchbare Antwort hält nicht auf: erst mit weniger Text versuchen, dann den
+    Absatz auslassen, die zweite Iteration liest ohnehin alles."""
     c = connection.llm()
+    limit = min(config.LLM_MAX_CHARS, FIRST_CHARS)
+    most = None   # so viele Absätze höchstens, nach einer unbrauchbaren Antwort
     while True:
         meeting = update()
         done, transcript = meeting["coded"], meeting["transcript"]
         if done >= len(transcript):
-            await _summarize_first(update, c)
             return
-        if not meeting["iterations"]:
-            meeting = update(iterations=[storage.iteration(1, _profile(workspace, meeting), c.model, [])])
-        profile = meeting["iterations"][0]["profile"]
+        if not meeting["iterations"] or "themes" not in meeting["iterations"][0]:
+            done, first = 0, storage.iteration(1, _profile(workspace, meeting), c.model, [])
+            update(iterations=[first], coded=0)
+        else:
+            first = meeting["iterations"][0]
         # höchstens ein Abschnitt, aber immer ganze Absätze, damit "coded" stimmt
         count, size = 0, 0
-        for p in transcript[done:]:
-            if count and size + len(p["text"]) > config.LLM_MAX_CHARS:
+        for p in transcript[done:done + most if most else None]:
+            if count and size + len(p["text"]) > limit:
                 break
             count, size = count + 1, size + len(p["text"])
-        notes, codings = list(meeting["notes"]), []
+        notes, before, error = list(meeting["notes"]), len(first["codings"]), None
         try:
-            for section in tr.sections(transcript[done:done + count], config.LLM_MAX_CHARS):
-                codings += await llm.code(c, profile, meeting, section, transcript[max(0, done - 20):done], notes)
+            for section in tr.sections(transcript[done:done + count], limit):
+                first["themes"], first["codings"] = await llm.find_themes(
+                    c, first, meeting, section, transcript[max(0, done - 20):done], notes)
+        except llm.BadAnswer as exc:
+            log.warning("Live-Kodierung: Antwort des LLM nicht verwendbar, %d Absätze", count)
+            if count > 1:
+                most = count // 2
+                continue
+            error = connection.error_text(exc, c)
         except Exception as exc:
+            log.warning("Live-Kodierung: %s", getattr(getattr(exc, "response", None), "status_code", type(exc).__name__))
             raise _model_error(exc, c) from exc
-        first = update()["iterations"][0]
-        first["codings"] = [*first["codings"], *codings]
-        update(iterations=[first], coded=done + count, notes=notes, live_error=None)
-        if meeting["status"] == "aufnahme":
-            await _summarize_first(update, c)
-
-
-async def _summarize_first(update, c) -> None:
-    """Zusammenfassung je Kategorie an die erste Iteration anpassen. Läuft im selben Arbeiter, damit niemand sonst schreibt."""
-    meeting = update()
-    if not meeting["iterations"] or not llm.outdated(meeting["iterations"][0]):
-        return
-    first, notes = meeting["iterations"][0], list(meeting["notes"])
-    try:
-        first["summaries"] = await llm.summarize(c, first, meeting, notes)
-    except Exception as exc:
-        raise _model_error(exc, c) from exc
-    update(iterations=[first, *meeting["iterations"][1:]], notes=notes, live_error=None)
+        most = None
+        update(iterations=[first], coded=done + count, notes=notes, coding_error=error,
+               empty=not error and len(first["codings"]) == before)
 
 
 async def _finish_first_iteration(workspace: str, meeting_id: str, update) -> None:
@@ -278,7 +281,7 @@ async def _finish_first_iteration(workspace: str, meeting_id: str, update) -> No
         update(status="kodierung1", progress=None)
         await asyncio.wait({running})
     meeting = update()
-    if meeting["coded"] < len(meeting["transcript"]) or llm.outdated(meeting["iterations"][0]):
+    if meeting["coded"] < len(meeting["transcript"]):
         update(status="kodierung1", progress=None)
         await _code_first(workspace, meeting_id, update)
 
@@ -286,8 +289,9 @@ async def _finish_first_iteration(workspace: str, meeting_id: str, update) -> No
 async def _second_iteration(workspace: str, update) -> None:
     """Zweite Iteration über das ganze Material, danach die Reduktion zum Protokoll."""
     c = connection.llm()
-    meeting = update(status="kodierung2", progress=None, notes=[], live_error=None)
+    meeting = update(status="kodierung2", progress=None, notes=[], live_error=None, coding_error=None)
     first, notes, codings = meeting["iterations"][0], [], []
+    names = {t["key"]: t["name"] for t in storage.categories(first)}
     profile = _profile(workspace, meeting)   # neu laden: vielleicht wurde es während der Aufnahme verfeinert
     sections = tr.sections(meeting["transcript"], config.LLM_MAX_CHARS)
     try:
@@ -295,12 +299,12 @@ async def _second_iteration(workspace: str, update) -> None:
             update(progress=[i + 1, len(sections)])
             start, end = int(section[0]["start"]), section[-1]["end"]
             earlier = [k for k in first["codings"] if k["zeit"] is not None and start <= k["zeit"] <= end]
-            codings += await llm.code(c, profile, meeting, section, sections[i - 1] if i else [], notes, earlier)
+            codings += await llm.code(c, profile, meeting, section, sections[i - 1] if i else [], notes, earlier, names)
         second = storage.iteration(2, profile, c.model, codings)
         update(iterations=[first, second], status="reduktion", progress=None)
         second["summaries"] = await llm.summarize(c, second, meeting, notes)
         update(iterations=[first, second])
-        minutes = await llm.reduce(c, profile, meeting, codings, notes)
+        minutes = await llm.reduce(c, profile, meeting, codings, notes, [t["name"] for t in first.get("themes", [])])
     except Deleted:
         raise
     except Exception as exc:
