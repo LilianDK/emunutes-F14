@@ -1,18 +1,18 @@
-// Orbit während der Aufnahme: mehrere verschieden große, durchsichtige Formen in einer Farbe liegen übereinander und atmen
-// ruhig wie beim Meditieren. Mit der Stimme werden sie etwas größer. Die Farbe steht in css/theme.css (--orb-color).
+// Orbit während der Aufnahme: mehrere ähnlich große, durchsichtige Formen liegen versetzt übereinander und atmen
+// ruhig wie beim Meditieren. Mit der Stimme werden sie etwas größer. Ihre Farben stehen in css/theme.css (--orb-1 bis --orb-5).
 
 const FPS = 30;
 const IN = 4, HOLD = 1, OUT = 6, REST = 1;      // Atemzug in Sekunden: ein, halten, aus, Pause
 const DELAY = 0.45;                             // so viele Sekunden später atmet jeweils die nächstgrößere Form
 const POINTS = 72;                              // Stützstellen je Umriss
 
-// Von außen nach innen: Größe, Abstand von der Mitte, Richtung, wie unrund
+// Farbe, Größe, Abstand von der Mitte, Richtung, wie unrund
 const SHAPES = [
-  { size: 1.00, away: 0.05, angle: 0.4, uneven: 0.050 },
-  { size: 0.84, away: 0.16, angle: 2.5, uneven: 0.060 },
-  { size: 0.68, away: 0.24, angle: 4.9, uneven: 0.065 },
-  { size: 0.50, away: 0.28, angle: 1.2, uneven: 0.070 },
-  { size: 0.34, away: 0.20, angle: 3.6, uneven: 0.075 },
+  { color: "--orb-1", size: 1.00, away: 0.13, angle: 2.8, uneven: 0.060 },
+  { color: "--orb-5", size: 0.96, away: 0.16, angle: 5.3, uneven: 0.070 },
+  { color: "--orb-3", size: 0.92, away: 0.17, angle: 1.5, uneven: 0.075 },
+  { color: "--orb-2", size: 0.87, away: 0.18, angle: 4.1, uneven: 0.080 },
+  { color: "--orb-4", size: 0.82, away: 0.17, angle: 0.2, uneven: 0.085 },
 ];
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -29,7 +29,8 @@ export function breathing(seconds) {
 
 export function createOrb(canvas, getLevel, isPaused) {
   const context = canvas.getContext("2d");
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--orb-color").trim();
+  const theme = getComputedStyle(document.documentElement);
+  const colors = SHAPES.map((shape) => theme.getPropertyValue(shape.color).trim());
   let voice = 0, clock = 0, last = 0, frame = 0, dim = 1;
 
   function resize() {
@@ -52,17 +53,17 @@ export function createOrb(canvas, getLevel, isPaused) {
   }
 
   function draw() {
-    const { width, height } = canvas, unit = 0.53 * Math.min(width * 0.62, height * 0.5);
+    const { width, height } = canvas, unit = 0.49 * Math.min(width * 0.62, height * 0.5);
     context.clearRect(0, 0, width, height);
     SHAPES.forEach(({ size, away, angle, uneven }, n) => {
       const breath = breathing(clock - (SHAPES.length - 1 - n) * DELAY);
       const radius = unit * size * (0.70 + 0.27 * breath + 0.05 * voice);
-      const turn = angle + clock * 0.05 * (n % 2 ? -1 : 1);
+      const turn = angle + clock * 0.05;
       const x = width / 2 + Math.cos(turn) * away * unit * (0.6 + 0.6 * breath);
       const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
       const fill = context.createRadialGradient(x, y, 0, x, y, radius * (1 + uneven));      // zum Rand hin etwas dichter
-      fill.addColorStop(0, `rgba(${color}, ${0.13 * dim})`);
-      fill.addColorStop(1, `rgba(${color}, ${0.32 * dim})`);
+      fill.addColorStop(0, `rgba(${colors[n]}, ${0.17 * dim})`);
+      fill.addColorStop(1, `rgba(${colors[n]}, ${0.34 * dim})`);
       outline(x, y, radius, uneven, n + 1);
       context.fillStyle = fill;
       context.fill();
