@@ -10,6 +10,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.2.2
+- Das Info-Symbol neben der Versionsnummer ist jetzt genauso hoch wie die Nummer und steht auf derselben Linie. Es ist besser anklickbar als vorher
+
 ### 0.2.1
 - Der Orbit besteht jetzt aus drei durchsichtigen Schichten in Lila, Blauviolett und Blau. Sie wabern, drehen sich langsam und atmen ruhig. Spricht jemand, pulsieren sie direkt mit der Stimme
 - Hinter der Aufnahme liegt ein dezentes Weltall mit zarten Nebeln und kleinen Sternen
