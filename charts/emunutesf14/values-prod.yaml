@@ -8,7 +8,7 @@ image:
     repository: docker.io/schiggyldk/emunutes-f14-app
   audio:
     repository: docker.io/schiggyldk/emunutes-f14-audio
-  tag: latest
+  tag: sha-ebf6649
 whisper:
   baseUrl: http://whisper.whisper.svc.cluster.local:8000/v1
   model: openai/whisper-large-v3
