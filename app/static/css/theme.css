@@ -66,11 +66,9 @@
   /* Orbit während der Aufnahme (hell und dunkel gleich) */
   --orb-hot: 140, 212, 255;        /* Hellblau: Bedienelemente (R, G, B) */
   --orb-mid: 186, 140, 255;        /* Lila: Linien */
-  --orb-1: 192, 108, 255;          /* die fünf atmenden Formen, von Lila ... */
-  --orb-2: 158, 112, 255;
-  --orb-3: 124, 120, 255;
-  --orb-4: 92, 140, 255;
-  --orb-5: 72, 172, 255;           /* ... bis Blau */
+  --orb-1: 192, 108, 255;          /* die drei atmenden Formen: Lila */
+  --orb-2: 124, 120, 255;          /* Blauviolett */
+  --orb-3: 72, 172, 255;           /* Blau */
   --orb-bg: #1b1546;               /* Weltall: Grundton */
   --nebula-1: 96, 74, 190;         /* Nebel: Lila */
   --nebula-2: 62, 104, 200;        /* Nebel: Blau */

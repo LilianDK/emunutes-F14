@@ -1,18 +1,17 @@
-// Orbit während der Aufnahme: mehrere ähnlich große, durchsichtige Formen liegen versetzt übereinander und atmen
-// ruhig wie beim Meditieren. Die Umrisse wabern, mit der Stimme etwas stärker. Farben: css/theme.css, --orb-1 bis --orb-5.
+// Orbit während der Aufnahme: mehrere ähnlich große, durchsichtige Formen liegen versetzt übereinander, drehen
+// sich langsam und atmen ruhig wie beim Meditieren. Die Umrisse wabern, mit der Stimme etwas stärker. Farben: css/theme.css, --orb-1 bis --orb-3.
 
 const FPS = 30;
 const IN = 4, HOLD = 1, OUT = 6, REST = 1;      // Atemzug in Sekunden: ein, halten, aus, Pause
 const DELAY = 0.45;                             // so viele Sekunden später atmet jeweils die nächstgrößere Form
+const TURN = 26;                                // Sekunden für eine ganze Drehung des Gebildes
 const POINTS = 96;                              // Stützstellen je Umriss
 
 // Farbe, Größe, Abstand von der Mitte, Richtung, wie stark und wie schnell sie wabert
 const SHAPES = [
-  { color: "--orb-1", size: 1.00, away: 0.13, angle: 2.8, wobble: 0.110, pace: 1 },
-  { color: "--orb-5", size: 0.96, away: 0.16, angle: 5.3, wobble: 0.120, pace: -0.85 },
-  { color: "--orb-3", size: 0.92, away: 0.17, angle: 1.5, wobble: 0.115, pace: 1.2 },
-  { color: "--orb-2", size: 0.87, away: 0.18, angle: 4.1, wobble: 0.130, pace: -1.1 },
-  { color: "--orb-4", size: 0.82, away: 0.17, angle: 0.2, wobble: 0.125, pace: 0.9 },
+  { color: "--orb-1", size: 1.00, away: 0.19, angle: 2.8, wobble: 0.120, pace: 0.8 },
+  { color: "--orb-3", size: 0.94, away: 0.20, angle: 4.9, wobble: 0.130, pace: -0.7 },
+  { color: "--orb-2", size: 0.88, away: 0.20, angle: 0.7, wobble: 0.125, pace: 0.95 },
 ];
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -46,7 +45,7 @@ export function createOrb(canvas, getLevel, isPaused) {
   }
 
   /** Umriss, der wabert wie in einer Lavalampe: runde Ausbuchtungen wandern um den Rand, werden größer und wieder kleiner. */
-  function outline(x, y, radius, wobble, pace, seed) {
+  function outline(x, y, radius, wobble, pace, seed, spin) {
     const t = clock * pace;
     const two = 0.60 + 0.25 * Math.sin(t * 0.43 + seed * 1.9);
     const three = 0.42 + 0.22 * Math.sin(t * 0.57 + seed * 4.1);
@@ -57,7 +56,7 @@ export function createOrb(canvas, getLevel, isPaused) {
       const bump = two * Math.sin(2 * a + t * 0.80 + seed * 2.1) + three * Math.sin(3 * a - t * 1.05 + seed * 3.7)
         + four * Math.sin(4 * a + t * 0.90 + seed);
       const r = radius * (1 + wobble * bump);
-      context.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      context.lineTo(x + Math.cos(a + spin) * r, y + Math.sin(a + spin) * r);
     }
     context.closePath();
   }
@@ -67,8 +66,8 @@ export function createOrb(canvas, getLevel, isPaused) {
     context.clearRect(0, 0, width, height);
     SHAPES.forEach(({ size, away, angle, wobble, pace }, n) => {
       const breath = breathing(clock - (SHAPES.length - 1 - n) * DELAY);
-      const turn = angle + clock * 0.05;
-      const near = 1 + 0.05 * Math.sin(turn * 2 + n * 1.3);           // beim Drehen kommt jede Form etwas näher und weicht zurück
+      const spin = (clock / TURN) * 2 * Math.PI, turn = angle + spin;
+      const near = 1 + 0.05 * Math.sin(turn);           // beim Drehen kommt jede Form etwas näher und weicht zurück
       const radius = unit * size * near * (0.70 + 0.27 * breath + 0.05 * voice);
       const x = width / 2 + Math.cos(turn) * away * unit * (0.6 + 0.6 * breath);
       const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
@@ -80,7 +79,7 @@ export function createOrb(canvas, getLevel, isPaused) {
       body.addColorStop(0.5, paint(base, 0.32));
       body.addColorStop(0.8, paint(base, 0.36));
       body.addColorStop(1, paint(shade, 0.48));
-      outline(x, y, radius, wobble * (1 + 0.7 * voice), pace, n + 1);
+      outline(x, y, radius, wobble * (1 + 0.7 * voice), pace, n + 1, spin);
       context.fillStyle = body;
       context.shadowColor = `rgba(12, 6, 44, ${0.5 * dim})`;           // weicher Schatten auf die Formen dahinter
       context.shadowBlur = unit * 0.16;
