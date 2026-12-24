@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>emunutes-F14</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <script>
+    // Unterpfad-Betrieb (z. B. hinter einem Proxy unter /emunutes): Alle Pfade in der App sind relativ.
+    if (!/\/$|\.html$/.test(location.pathname)) {
+      location.replace(location.pathname + "/" + location.search + location.hash);
+    }
+  </script>
+  <script>
+    // Theme vor dem ersten Rendern setzen (verhindert Aufblitzen)
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <!-- Aussehen anpassen: css/theme.css (Schrift, Abstände, Ecken, Farben, Orbit) -->
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/recorder.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">emunutes-F14</span>
+    <span class="version-line"><span id="version" class="version"></span>
+    <button id="notes-open" class="info-btn" type="button" title="Release Notes" aria-label="Release Notes anzeigen">i</button></span>
+  </div>
+  <button id="theme-toggle" class="ghost" type="button" aria-label="Farbmodus wechseln"></button>
+</header>
+
+<dialog id="notes" class="notes-dialog" aria-labelledby="notes-title">
+  <div class="notes-head">
+    <h2 id="notes-title">Release Notes</h2>
+    <button id="notes-close" class="icon" type="button" aria-label="Schließen">✕</button>
+  </div>
+  <div id="notes-body" class="notes-body"></div>
+</dialog>
+
+<main class="layout">
+<div class="page-head">
+  <h1>Besprechungsprotokoll</h1>
+  <p class="lead">emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsanalyse nach Mayring und erstellt daraus ein
+    Protokoll. Während der Aufnahme sehen Sie die Rohfassung und die erste Kodierung live. Nach „Meeting beenden“ prüft eine zweite
+    Iteration das ganze Material. Whisper und das Sprachmodell können Fehler machen, prüfen Sie das Ergebnis deshalb vor der Weitergabe.
+    Jede Aussage verweist auf ihre Textstelle. emunutes-F14 ist ein Prototyp, Funktionen und gespeicherte Daten können sich noch
+    ändern.</p>
+</div>
+
+<section class="work">
+  <div id="health" class="notice" role="status">Status wird geprüft …</div>
+
+  <div class="acc panel">
+    <section class="acc-item" data-acc="new">
+      <button class="acc-head" type="button" aria-expanded="true" aria-controls="new-box">
+        <span class="acc-caret">▸</span> Neue Besprechung
+      </button>
+      <div id="new-box" class="acc-body">
+        <div class="fields">
+          <label class="wide"><span class="field-name">Titel (optional, sonst schlägt das LLM einen vor)</span>
+            <input id="m-title" class="input" maxlength="200" autocomplete="off" placeholder="z. B. Projektrunde Serverumzug"></label>
+          <label><span class="field-name">Datum</span><input id="m-date" class="input" type="date"></label>
+          <label><span class="field-name">Sprache</span>
+            <select id="m-language" class="input">
+              <option value="de">Deutsch</option><option value="en">Englisch</option><option value="">Automatisch erkennen</option>
+            </select></label>
+          <label class="wide"><span class="field-name">Kodierprofil</span>
+            <select id="m-profile" class="input"></select>
+            <span id="profile-hint" class="sub"></span></label>
+          <label class="wide"><span class="field-name">Teilnehmende (optional)</span>
+            <input id="m-participants" class="input" maxlength="1000" autocomplete="off" placeholder="z. B. Jana Beispiel, Tom Muster"></label>
+          <label class="wide"><span class="field-name">Namen und Fachbegriffe (optional)</span>
+            <input id="m-terms" class="input" maxlength="1000" autocomplete="off" placeholder="z. B. Argo CD, quackflow"></label>
+        </div>
+        <p class="hint">Namen und Begriffe helfen Whisper und dem LLM bei der richtigen Schreibweise.</p>
+        <div class="sources">
+          <button id="record" class="record" type="button"><i class="rec-dot"></i><strong>Aufnahme starten</strong>
+            <span id="record-hint">Über das Mikrofon dieses Geräts</span></button>
+          <label id="drop" class="drop">
+            <input id="file-input" type="file" accept="audio/*,video/*,.m4a,.mkv,.opus,.flac" multiple hidden>
+            <strong>Datei hochladen</strong>
+            <span>Audio oder Video hierher ziehen oder klicken</span>
+          </label>
+        </div>
+        <p class="hint">Bitte nur aufnehmen, wenn alle Beteiligten zugestimmt haben. Der Server löscht den Ton, sobald alles transkribiert ist. Rohfassung, Kodierungen und Protokoll bleiben, bis Sie sie löschen.</p>
+        <div id="upload-msg" class="upload-msg" role="status" hidden></div>
+      </div>
+    </section>
+
+    <section class="acc-item" data-acc="profiles">
+      <button class="acc-head" type="button" aria-expanded="false" aria-controls="profiles-box">
+        <span class="acc-caret">▸</span> Kodierprofile <span id="profile-current" class="acc-meta label"></span>
+      </button>
+      <div id="profiles-box" class="acc-body" hidden>
+        <p class="hint">Ein Kodierprofil legt fest, wonach das Gespräch ausgewertet wird. Jede Kategorie hat nach Mayring eine Definition, ein Ankerbeispiel und eine Kodierregel. Die Vorlagen lassen sich anpassen, eigene Profile kommen dazu. Profile gelten für diesen Browser.</p>
+        <div id="profile-form">
+          <label><span class="field-name">Profil bearbeiten</span><select id="p-select" class="input"></select></label>
+          <div class="fields profile-names">
+            <label><span class="field-name">Name</span><input id="p-name" class="input" maxlength="60"></label>
+            <label><span class="field-name">Beschreibung</span><input id="p-description" class="input" maxlength="200"></label>
+          </div>
+          <h2 class="form-title">Kategorien</h2>
+          <div id="category-list"></div>
+          <button id="category-add" class="secondary" type="button">+ Kategorie hinzufügen</button>
+          <h2 class="form-title">System-Prompt</h2>
+          <p class="hint">Allgemeine Anweisungen an das LLM, z. B. Sprache oder Ausführlichkeit. Kategorien und Antwortformat ergänzt die App selbst. Leer gilt der Standard.</p>
+          <textarea id="p-prompt" class="input mono prompt-text" rows="8" maxlength="20000" spellcheck="false" aria-label="System-Prompt"></textarea>
+        </div>
+        <div id="profile-msg" class="msg" role="status"></div>
+        <div class="panel-foot">
+          <button id="p-remove" class="ghost" type="button" hidden></button>
+          <span class="spacer"></span>
+          <button id="p-cancel" class="ghost" type="button">Verwerfen</button>
+          <button id="p-save-new" class="secondary" type="button">Als neues Profil speichern</button>
+          <button id="p-save" class="primary" type="button">Speichern</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="panel">
+    <div class="results-head">
+      <div class="count"><strong id="meeting-count">0</strong> <span id="meeting-word">Besprechungen</span></div>
+      <span class="label">Nur in diesem Browser sichtbar</span>
+    </div>
+    <div id="table-wrap" class="table-wrap" hidden>
+      <table>
+        <thead><tr><th>Besprechung</th><th>Datum</th><th>Dauer</th><th>Status</th></tr></thead>
+        <tbody id="meeting-rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="hint">Noch keine Besprechungen. Starten Sie oben eine Aufnahme oder laden Sie eine Datei hoch.</p>
+  </div>
+</section>
+
+<!-- Protokoll, Rohfassung und Kodierung rechts -->
+<aside class="viewer" aria-label="Protokoll, Rohfassung und Kodierung">
+  <div id="viewer-empty" class="viewer-empty">
+    <strong>Kein Protokoll ausgewählt</strong>
+    <span>Klicken Sie links auf eine Besprechung.</span>
+  </div>
+  <div id="viewer-content" class="viewer-content" hidden>
+    <div class="viewer-head">
+      <span id="viewer-title" class="viewer-title"></span>
+      <div class="tabs" role="tablist">
+        <button id="tab-minutes" type="button" role="tab" aria-controls="viewer-body">Protokoll</button>
+        <button id="tab-source" type="button" role="tab" aria-controls="viewer-body">Rohfassung und Kodierung</button>
+      </div>
+    </div>
+    <audio id="player" class="player" controls preload="metadata" hidden></audio>
+    <div id="viewer-body" class="viewer-body" role="tabpanel" tabindex="0"></div>
+    <div id="viewer-msg" class="viewer-msg" role="status"></div>
+    <div id="viewer-foot" class="viewer-foot"></div>
+  </div>
+</aside>
+</main>
+
+<!-- Laufende Aufnahme: pulsierender Orbit, darüber der Mitschnitt (js/recorder.js, js/orb.js, js/livelog.js) -->
+<section id="recorder" class="recorder" role="dialog" aria-label="Aufnahme" hidden>
+  <canvas id="orb" class="orb" aria-hidden="true"></canvas>
+  <div class="recorder-top">
+    <div class="recorder-state"><i class="rec-dot live"></i><span id="recorder-label" role="status">Aufnahme läuft</span></div>
+    <div id="recorder-time" class="recorder-time">0:00:00</div>
+  </div>
+  <div class="log">
+    <section class="log-side" aria-label="Rohfassung"><h2 class="label">Rohfassung</h2><div id="log-raw" class="log-pane" tabindex="0"></div></section>
+    <section class="log-side" aria-label="Kodierung"><h2 class="label">Kodierung, 1. Iteration · <span id="log-profile"></span></h2><div id="log-codes" class="log-pane" tabindex="0"></div></section>
+    <section class="log-side" aria-label="Zusammenfassung je Kategorie"><h2 class="label">Je Kategorie zusammengefasst</h2><div id="log-summaries" class="log-summaries" tabindex="0"></div></section>
+  </div>
+  <div class="recorder-panel">
+    <div class="recorder-signal">
+      <span>Pegel</span><span class="meter"><i id="meter-bar"></i></span>
+      <span>Erkennung: <strong id="recorder-quality"></strong> <span id="recorder-behind"></span></span>
+    </div>
+    <p id="recorder-note" class="recorder-note" role="status"></p>
+    <div class="recorder-buttons">
+      <button id="recorder-stop" class="stop" type="button">Meeting beenden</button>
+      <button id="recorder-pause" type="button">Pause</button>
+      <button id="recorder-size" type="button">Verkleinern</button>
+      <button id="recorder-discard" type="button">Verwerfen</button>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

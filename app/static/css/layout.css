@@ -1,0 +1,77 @@
+/* Seitenaufbau: Kopfzeile, zwei Spalten, Boxen, Handy-Ansicht.
+   Werte kommen aus theme.css. */
+
+/* ---------- Kopfzeile ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between;
+  height: var(--topbar-height);
+  padding: 0 var(--page-padding-x);
+  background: var(--topbar);
+  color: var(--topbar-text);
+}
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand-name { font-size: var(--text-brand); font-weight: var(--weight-brand); letter-spacing: 0.01em; }
+.version { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--topbar-muted); }
+/* Info-Symbol genau so hoch wie die Versionsnummer */
+.version-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
+.info-btn {
+  box-sizing: border-box; width: 1.3em; height: 1.3em; padding: 0; border-radius: 50%;
+  border: 1px solid var(--topbar-muted); background: transparent; color: var(--topbar-muted);
+  font: italic 700 0.8em/1 Georgia, serif; display: inline-grid; place-items: center; cursor: pointer;
+}
+.info-btn:hover { color: var(--topbar-text); border-color: var(--topbar-text); }
+
+/* ---------- Release Notes ---------- */
+.notes-dialog {
+  width: min(640px, calc(100vw - 32px)); max-height: 80vh; padding: 0;
+  border: var(--border-width) solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--text); box-shadow: var(--panel-shadow);
+}
+.notes-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+.notes-head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-4) var(--space-5); border-bottom: var(--border-width) solid var(--line); }
+.notes-head h2 { margin: 0; font-size: var(--text-lg, 1.1rem); }
+.notes-body { padding: var(--space-2) var(--space-5) var(--space-5); overflow: auto; max-height: calc(80vh - 64px); }
+.notes-body h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-lg); }
+.notes-body h4 { margin: var(--space-4) 0 var(--space-1); font-family: var(--font-mono); font-size: var(--text-sm); }
+.notes-body p { margin: 0 0 var(--space-2); line-height: 1.55; }
+.notes-body ul { margin: 0; padding-left: 1.2em; }
+.notes-body li { margin: 2px 0; line-height: 1.5; }
+.topbar button.ghost { color: var(--topbar-text); border-color: rgba(255, 255, 255, 0.25); }
+.topbar button.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* ---------- Zwei Spalten: links Arbeit, rechts Protokoll ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(var(--viewer-min-width), var(--viewer-width));
+  gap: var(--column-gap);
+  align-items: start;
+  padding: var(--page-padding-y) var(--page-padding-x) var(--space-7);
+}
+.work { display: flex; flex-direction: column; gap: var(--panel-gap); min-width: 0; }
+
+/* Überschrift und Beschreibung direkt auf dem Hintergrund, über die volle Breite */
+.page-head { grid-column: 1 / -1; padding-top: var(--space-1); }
+.page-head h1 { margin-bottom: 10px; }
+.lead { margin: 0; font-size: var(--text-lead); line-height: 1.6; color: var(--muted); }
+
+/* ---------- Box: grenzt Inhalte vom Hintergrundmuster ab ---------- */
+.panel {
+  background: var(--panel);
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--panel-padding-y) var(--panel-padding-x);
+  box-shadow: var(--panel-shadow);
+  backdrop-filter: blur(var(--panel-blur));
+  -webkit-backdrop-filter: blur(var(--panel-blur));
+}
+.panel.compact { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+
+/* ---------- Kleinere Bildschirme ---------- */
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; }
+  .viewer { position: static; height: auto; max-height: none; }
+}
+@media (max-width: 640px) {
+  :root { --page-padding-x: var(--space-4); --page-padding-y: var(--space-5); --panel-padding-x: var(--space-4); }
+}

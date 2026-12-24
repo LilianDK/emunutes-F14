@@ -1,0 +1,17 @@
+# Werte für den Cluster.
+# In Argo CD: Path = charts/emunutesf14, Helm Values Files = values-prod.yaml
+# Änderung committen + pushen -> Argo CD synct.
+# image.*.repository und image.tag werden vom CI-Workflow (docker-hub.yml) automatisch gesetzt.
+
+image:
+  app:
+    repository: docker.io/schiggyldk/emunutes-f14-app
+  audio:
+    repository: docker.io/schiggyldk/emunutes-f14-audio
+  tag: latest
+whisper:
+  baseUrl: http://whisper.whisper.svc.cluster.local:8000/v1
+  model: openai/whisper-large-v3
+llm:
+  baseUrl: http://ollama.ollama.svc.cluster.local:11434/v1
+  model: gemma4

@@ -1,0 +1,150 @@
+/* =====================================================================
+   emunutes-F14 · Design-Stellschrauben
+   ---------------------------------------------------------------------
+   Hier wird das komplette Aussehen der Oberfläche eingestellt.
+   Alle anderen CSS-Dateien verwenden nur diese Variablen. Wer Schrift,
+   Abstände, Ecken oder Farben ändern will, muss nur diese Datei anfassen.
+
+   Nach dem Ändern: Seite neu laden (bei Docker vorher
+   `docker compose up -d --build`).
+   ===================================================================== */
+
+:root {
+  /* ---------- 1. Schrift ---------- */
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-size-root: 15px;     /* Grundgröße, alle rem-Werte beziehen sich darauf */
+  --line-height: 1.5;
+
+  --text-xs:   0.72rem;       /* kleine Großbuchstaben-Labels, Tabellenköpfe, Badges */
+  --text-sm:   0.82rem;       /* Hinweise, Statuszeilen, Legende */
+  --text-md:   0.9rem;        /* Eingabefelder, Buttons, Tabelleninhalt */
+  --text-lg:   1rem;          /* Überschriften der aufklappbaren Abschnitte */
+  --text-lead: 0.92rem;       /* Beschreibungstext oben */
+  --text-brand: 1.35rem;      /* App-Name in der Kopfzeile */
+  --text-h1:   2.1rem;        /* Seitenüberschrift "Besprechungsprotokoll" */
+
+  --weight-normal: 400;
+  --weight-bold: 600;
+  --weight-heavy: 700;
+  --weight-brand: 300;        /* App-Name: dünn wie bei hornet-ARC */
+  --label-spacing: 0.1em;     /* Buchstabenabstand der Großbuchstaben-Labels */
+
+  /* ---------- 2. Abstände ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+
+  --page-padding-x: var(--space-7);   /* Rand links/rechts der Seite */
+  --page-padding-y: 28px;             /* Rand oben/unten der Seite */
+  --column-gap: var(--space-6);       /* Abstand zwischen linker Spalte und Protokoll-Ansicht */
+  --panel-gap: var(--space-4);        /* Abstand zwischen den Boxen links */
+  --panel-padding-y: 18px;            /* Innenabstand der Boxen */
+  --panel-padding-x: 22px;
+  --control-padding-y: 7px;           /* Innenabstand von Eingabefeldern und Buttons */
+  --control-padding-x: 10px;
+  --table-cell-padding: 10px 12px;
+
+  /* ---------- 3. Ecken, Rahmen, Schatten ---------- */
+  --radius-sm: 4px;           /* Buttons, Eingabefelder, Tabelle */
+  --radius-md: 8px;           /* Boxen */
+  --border-width: 1px;
+  --accent-bar: 3px;          /* farbiger Balken links (Statusmeldung, Auswahl) */
+  --panel-shadow: 0 2px 12px rgba(15, 31, 56, 0.12);
+  --panel-blur: 8px;          /* Weichzeichner hinter den Boxen */
+
+  /* ---------- 4. Layout ---------- */
+  --topbar-height: 56px;
+  --viewer-width: 50%;        /* Breite der Protokoll-Ansicht rechts */
+  --viewer-min-width: 380px;
+  --pattern-size: 320px 340px; /* Größe einer Kachel des Hintergrundmusters */
+
+  /* Orbit während der Aufnahme (hell und dunkel gleich) */
+  --orb-hot: 140, 212, 255;        /* Hellblau: Bahnen, Lichtpunkte, Kern (R, G, B) */
+  --orb-mid: 186, 140, 255;        /* Lila: Bahnen, Lichtpunkte, Kern */
+  --orb-deep: 112, 96, 240;        /* Blauviolett: großer Schein um den Orbit */
+  --orb-core: 252, 248, 255;       /* helle Mitte des Kerns */
+  --orb-bg: radial-gradient(circle at 50% 42%, #33296f, #211a4d 70%);   /* Fläche hinter dem Orbit */
+  --orb-text: #f5f2ff;
+  --orb-muted: #c6bbf5;
+  --rec: #e5484d;                 /* Aufnahmepunkt */
+
+  /* Marken der Kategorien, der Reihe nach vergeben */
+  --cat-1: #3fae6b;
+  --cat-2: #ff9d2e;
+  --cat-3: #b57bee;
+  --cat-4: #4a9eea;
+  --cat-5: #ec6a73;
+  --cat-6: #2fb5ac;
+}
+
+/* ---------- 5. Farben hell ---------- */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --topbar: #0b1f3d;          /* Kopfzeile */
+  --topbar-text: #ffffff;
+  --topbar-muted: #8ea3c0;
+
+  --bg: #eef2f8;              /* Seitenhintergrund */
+  --pattern: url("../img/pattern-light.svg");
+  --veil: rgba(238, 242, 248, 0.55); /* dämpft das Muster; 0 = kräftig, 1 = unsichtbar */
+  --panel: rgba(255, 255, 255, 0.97); /* Boxen; letzter Wert = Deckkraft */
+  --surface: #ffffff;
+  --surface-2: #f6f8fc;       /* leicht abgesetzte Flächen (Tabellenkopf, Upload) */
+
+  --heading: #0b1f3d;
+  --text: #0f1f38;
+  --muted: #5b6b82;           /* gedämpfter Text */
+  --line: #dde4ee;            /* Trennlinien und Rahmen */
+
+  --primary: #1f5fbf;         /* Hauptfarbe: Buttons, Pfeile, Auswahl */
+  --primary-hover: #174c9a;
+  --on-primary: #ffffff;
+  --focus-ring: rgba(31, 95, 191, 0.2);
+  --link: #2b6cd4;
+
+  --input: #e8eef7;           /* Hintergrund von Eingabefeldern */
+  --input-focus: #ffffff;
+  --drop-border: #9db4d6;     /* gestrichelter Rahmen des Upload-Felds */
+
+  --warn: #c58a00;            /* Warnungen */
+  --mark: rgba(255, 170, 50, 0.28);  /* angesprungene Stelle im Transkript */
+}
+
+/* ---------- 6. Farben dunkel ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --topbar: #06122a;
+  --topbar-text: #ffffff;
+  --topbar-muted: #7f93b3;
+
+  --bg: #0a1a36;
+  --pattern: url("../img/pattern-dark.svg");
+  --veil: rgba(10, 26, 54, 0.5);
+  --panel: rgba(12, 30, 62, 0.97);
+  --surface: #0f2448;
+  --surface-2: #0c1f40;
+
+  --heading: #ffffff;
+  --text: #e9f0fb;
+  --muted: #93a7c6;
+  --line: #1f3a66;
+
+  --primary: #3b82e6;
+  --primary-hover: #5b98ee;
+  --on-primary: #ffffff;
+  --focus-ring: rgba(59, 130, 230, 0.3);
+  --link: #7fb4ff;
+
+  --input: #132c55;
+  --input-focus: #173462;
+  --drop-border: #3a5a8c;
+
+  --warn: #e0a526;
+  --mark: rgba(255, 170, 50, 0.28);  /* angesprungene Stelle im Transkript */
+  --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}

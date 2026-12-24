@@ -1,0 +1,115 @@
+# Baut die beiden Images und lädt sie auf Docker Hub hoch.
+# Einmalig in GitHub unter Settings > Secrets and variables > Actions anlegen:
+#   DOCKERHUB_USERNAME  Docker-Hub-Benutzername
+#   DOCKERHUB_TOKEN     Docker-Hub-Zugriffstoken (Account Settings > Personal access tokens, Recht "Read & Write")
+# Läuft bei jedem Push auf main (Tags "latest" und "sha-xxxxxxx") und bei Versions-Tags wie v1.1.0 (Tag "1.1.0").
+# Danach schreibt er Image-Namen und Tag in charts/emunutesf14/values-prod.yaml -> Argo CD synct (GitOps).
+# SBOM: Jedes hochgeladene Image bekommt eine SBOM-Attestierung (docker buildx imagetools inspect --format
+# '{{ json .SBOM }}' <image>), zusätzlich liegt eine CycloneDX-SBOM des fertigen Images (inkl. Debian-Pakete)
+# als Artefakt "sbom-<dienst>" am Workflow-Lauf.
+name: Docker Hub
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["charts/**", "argocd/**", "**.md"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["charts/**", "argocd/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write    # um den Image-Tag in values-prod.yaml zurückzuschreiben
+
+# Läufe auf demselben Branch nacheinander statt parallel, damit ein älterer Lauf "latest" und den Image-Tag
+# nicht nach einem neueren setzt. Ein laufender Bau wird nicht abgebrochen; von den wartenden bleibt nur der neueste.
+concurrency:
+  group: docker-hub-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [app, audio]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Bei Docker Hub anmelden
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tags bestimmen
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME || 'emunutes' }}/emunutes-f14-${{ matrix.service }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-,format=short
+
+      - name: Bauen und hochladen
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}   # bei Pull Requests nur bauen
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: ${{ github.event_name != 'pull_request' }}          # SBOM als Attestierung am Image
+          provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
+
+      - name: SBOM des Images erzeugen (CycloneDX)
+        if: github.event_name != 'pull_request'
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.service }}.cdx.json
+          artifact-name: sbom-${{ matrix.service }}.cdx.json
+
+  # GitOps: neuen Tag in values-prod.yaml schreiben -> Argo CD synct automatisch
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main         # aktueller Stand statt des Commits, der den Lauf ausgelöst hat
+          fetch-depth: 0    # Historie, um zu erkennen, welcher Stand neuer ist
+      - name: Image-Tag in values.yaml und values-prod.yaml aktualisieren
+        env:
+          CHART: charts/emunutesf14
+          REPO: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/emunutes-f14
+        run: |
+          export TAG="sha-${GITHUB_SHA::7}" APP="${REPO}-app" AUDIO="${REPO}-audio"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Wird main zwischendurch weitergeschoben, scheitert der Push: dann auf dem neuen Stand noch einmal.
+          for versuch in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            current=$(yq '.image.tag' "$CHART/values-prod.yaml")
+            if git merge-base --is-ancestor "$GITHUB_SHA" "${current#sha-}" 2>/dev/null; then
+              echo "${current} ist gleich neu oder neuer als ${TAG}, nichts zu tun."
+              exit 0
+            fi
+            for f in "$CHART/values.yaml" "$CHART/values-prod.yaml"; do
+              yq -i '.image.tag = strenv(TAG) | .image.app.repository = strenv(APP) | .image.audio.repository = strenv(AUDIO)' "$f"
+            done
+            git add "$CHART"
+            git commit -m "deploy: emunutesf14 ${TAG}"
+            git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::${TAG} konnte nicht auf main geschrieben werden."
+          exit 1

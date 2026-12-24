@@ -1,0 +1,32 @@
+name: sbom-check
+
+# Prüft, ob die SBOMs in sbom/ zu den requirements.txt passen (sonst: tools/sbom.sh ausführen und committen).
+on:
+  pull_request:
+    paths: ["app/requirements.txt", "audio/requirements.txt", "sbom/**", "tools/sbom.sh"]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Direkte Abhängigkeiten in der SBOM vorhanden
+        run: |
+          python - <<'PY'
+          import json, re, sys
+          missing = []
+          for service in ("app", "audio"):
+              bom = json.load(open(f"sbom/{service}.cdx.json"))
+              have = {(c["name"].lower().replace("_", "-"), c["version"]) for c in bom["components"]}
+              for line in open(f"{service}/requirements.txt"):
+                  m = re.match(r"([A-Za-z0-9_.-]+)(?:\[.*\])?==([^\s#]+)", line.strip())
+                  if m and (m[1].lower().replace("_", "-"), m[2]) not in have:
+                      missing.append(f"{service}: {m[1]}=={m[2]}")
+          if missing:
+              sys.exit("SBOM veraltet, bitte tools/sbom.sh ausführen:\n" + "\n".join(missing))
+          print("SBOMs passen zu den requirements.txt")
+          PY

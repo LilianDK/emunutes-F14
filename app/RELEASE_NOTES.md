@@ -1,0 +1,26 @@
+# Release Notes
+
+<!-- Hier pflegen. Aufbau: "## Abschnitt", "### Unterabschnitt" (z. B. eine Version), Stichpunkte mit "- ",
+     sonst normaler Absatz. Neue Versionen oben unter "## Versionen" eintragen.
+     Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
+
+## Zusammenfassung
+
+emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsanalyse nach Mayring und erstellt daraus ein Protokoll. Whisper wandelt die Aufnahme in Text um, ein Sprachmodell übernimmt Kodierung und Protokoll. Beide Modelle laufen auf eigenen Servern und sind austauschbar.
+
+## Versionen
+
+### 0.2.0
+- Dritte Spalte: Neben Rohfassung und Kodierung steht jetzt je Kategorie eine kurze Zusammenfassung. Sie aktualisiert sich während der Aufnahme
+- „Meeting beenden“ erstellt die Zusammenfassungen je Kategorie aus der zweiten Iteration neu. Sie stehen auch im HTML- und JSON-Export
+- Freundlicherer Orbit: runde, weiche Bahnen und schwebende Lichtpunkte in Lila und Hellblau statt Blitzen, dazu ein ruhiges Atmen
+
+### 0.1.0
+- Aufnahme direkt im Browser, mit Pause. Solange sie läuft, pulsiert ein Orbit, der auf die Stimme reagiert
+- Über dem Orbit läuft der Mitschnitt mit: links die Rohfassung, rechts die erste Kodierung, dazu eine Anzeige, wie gut die Erkennung ist
+- Lange Termine: Die Aufnahme wird laufend in kleinen Stücken gesichert, geschnitten wird in Sprechpausen
+- „Meeting beenden“ startet die zweite Iteration der Kodierung über das ganze Material und danach das Protokoll
+- Kodierprofile mit anpassbaren Kategorien, Vorlagen für Besprechungen und Auditgespräche
+- Upload von Audio- und Videodateien
+- Zeitmarken führen vom Protokoll zur Stelle in der Rohfassung
+- Export als HTML und JSON

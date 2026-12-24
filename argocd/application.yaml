@@ -1,0 +1,26 @@
+# Referenz: entspricht dem, was du in der Argo-CD-Oberfläche einträgst.
+# Bei managed Argo CD einfach per UI anlegen; bei eigenem Argo CD alternativ:
+#   kubectl apply -n argocd -f argocd/application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: emunutesf14
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/LilianDK/emunutes-F14.git
+    targetRevision: main
+    path: charts/emunutesf14
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: emunutesf14
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

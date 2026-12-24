@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="340" viewBox="0 0 320 340">
+<g fill="none" stroke="#8fb8ff" stroke-opacity="0.06" stroke-width="1.4" stroke-linecap="round">
+<g transform="translate(60 64) rotate(-18)"><circle r="8.4"/><ellipse rx="30" ry="12.6"/><ellipse rx="30" ry="12.6" transform="rotate(60)"/><circle cx="30" r="2.2"/></g>
+<g transform="translate(236 186) rotate(24)"><circle r="10.6"/><ellipse rx="38" ry="16.0"/><ellipse rx="38" ry="16.0" transform="rotate(60)"/><circle cx="38" r="2.2"/></g>
+<g transform="translate(120 292) rotate(10)"><circle r="6.2"/><ellipse rx="22" ry="9.2"/><ellipse rx="22" ry="9.2" transform="rotate(60)"/><circle cx="22" r="2.2"/></g>
+<path transform="translate(170 52)" d="M0 -15.9 V15.9 M7 -8.8 V8.8 M14 -13.3 V13.3 M21 -13.8 V13.8 M28 -8.1 V8.1 M35 -16.0 V16.0 M42 -6.3 V6.3 M49 -14.7 V14.7 M56 -12.0 V12.0 M63 -10.4 V10.4 M70 -15.5 V15.5 M77 -4.3 V4.3 M84 -15.6 V15.6 M91 -9.9 V9.9"/>
+<path transform="translate(24 186)" d="M0 -16.0 V16.0 M7 -7.2 V7.2 M14 -14.3 V14.3 M21 -12.7 V12.7 M28 -9.7 V9.7 M35 -15.7 V15.7 M42 -4.6 V4.6 M49 -15.4 V15.4 M56 -10.7 V10.7 M63 -11.8 V11.8 M70 -14.9 V14.9"/>
+<path transform="translate(196 300)" d="M0 -8.9 V8.9 M7 -13.2 V13.2 M14 -13.9 V13.9 M21 -7.9 V7.9 M28 -16.0 V16.0 M35 -6.5 V6.5 M42 -14.7 V14.7 M49 -12.2 V12.2 M56 -10.3 V10.3"/>
+</g>
+</svg>

@@ -1,0 +1,72 @@
+/* Grundlagen: Schrift, Hintergrund, Buttons, Eingabefelder.
+   Werte kommen aus theme.css. */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { font-size: var(--font-size-root); }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  line-height: var(--line-height);
+  color: var(--text);
+  background: linear-gradient(var(--veil), var(--veil)), var(--pattern) repeat, var(--bg);
+  background-size: var(--pattern-size);
+}
+
+h1 { margin: 0 0 var(--space-2); font-size: var(--text-h1); font-weight: var(--weight-heavy); color: var(--heading); letter-spacing: -0.01em; }
+code, .mono { font-family: var(--font-mono); }
+code { font-size: 0.95em; }
+
+/* Kleines Label in Großbuchstaben, z. B. "METHODE", Tabellenköpfe */
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hint { margin: var(--space-2) 0 var(--space-3); font-size: var(--text-sm); color: var(--muted); }
+.msg { min-height: 1em; margin-top: var(--space-2); font-size: var(--text-sm); }
+.spacer { flex: 1; }
+
+/* ---------- Buttons ---------- */
+button {
+  font: inherit;
+  font-size: var(--text-md);
+  padding: var(--space-2) 14px;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--primary); color: var(--on-primary); font-weight: var(--weight-bold); }
+button.primary:hover { background: var(--primary-hover); }
+button.secondary { background: var(--surface); color: var(--text); border-color: var(--line); }
+button.secondary:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+button.ghost { background: transparent; color: var(--text); }
+button.icon { background: none; border: 0; padding: var(--space-1) var(--space-2); font-size: 1.1rem; color: var(--muted); }
+button.icon:hover { color: var(--text); }
+
+/* ---------- Eingabefelder ---------- */
+.input {
+  width: 100%;
+  font: inherit;
+  font-size: var(--text-md);
+  color: var(--text);
+  background: var(--input);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  padding: var(--control-padding-y) var(--control-padding-x);
+}
+.input:focus { outline: none; background: var(--input-focus); border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }
+.input::placeholder { color: var(--muted); opacity: 0.7; }
+.input.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+
+/* ---------- Statusfarben ---------- */
+.status-ok { color: var(--link); font-weight: var(--weight-bold); }
+.status-run { color: var(--muted); }
+.status-err { color: var(--text); font-style: italic; }
+.status-err::before { content: "⚠ "; font-style: normal; color: var(--warn); }
+.null { color: var(--muted); opacity: 0.6; }

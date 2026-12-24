@@ -1,0 +1,60 @@
+# Standardwerte. Im Cluster werden sie durch values-prod.yaml überschrieben.
+
+image:
+  # Docker Hub: <benutzer>/emunutes-f14-app bzw. -audio. Der CI-Workflow setzt Namen und Tag
+  # in values.yaml und values-prod.yaml, damit es auch ohne eingetragene Values-Datei passt.
+  app:
+    repository: docker.io/schiggyldk/emunutes-f14-app
+  audio:
+    repository: docker.io/schiggyldk/emunutes-f14-audio
+  tag: latest
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+# Whisper: jeder Server mit OpenAI-kompatiblem /v1/audio/transcriptions (z. B. speaches oder vLLM).
+whisper:
+  baseUrl: http://whisper.whisper.svc.cluster.local:8000/v1
+  model: openai/whisper-large-v3
+  timeout: "600"
+  chunkSeconds: "300"
+  # false nur bei selbstsignierten Zertifikaten im eigenen Netz
+  verifyTls: "true"
+# LLM für Kodierung und Protokoll (OpenAI-kompatibel, z. B. Ollama oder vLLM im Cluster).
+llm:
+  baseUrl: http://ollama.ollama.svc.cluster.local:11434/v1
+  model: gemma4
+  temperature: "0"
+  timeout: "600"
+  maxChars: "12000"
+  jsonMode: "true"
+  # false nur bei selbstsignierten Zertifikaten im eigenen Netz
+  verifyTls: "true"
+# Langfuse-Tracing (optional). Die Keys kommen aus dem Secret unten.
+langfuse:
+  baseUrl: ""
+  environment: default
+  # "true" schickt Gesprächsinhalte an Langfuse, sonst nur Dauer, Tokens und Status
+  logContent: "false"
+# Optionales Secret mit WHISPER_API_KEY, LLM_API_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY.
+# Wird von Hand angelegt (README). Fehlt es, läuft die App ohne diese Werte.
+existingSecret: emunutesf14-secrets
+maxUploadMb: "1000"
+# Besprechungen und Kodierprofile bleiben gespeichert, Ton nur bis er transkribiert ist.
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClass: "" # leer = Standard-StorageClass des Clusters
+  accessMode: ReadWriteOnce
+# Externer Zugriff läuft über HTTPRoute/ListenerSet der Plattform (Gateway API),
+# die auf den Service der App zeigt. Das Mikrofon funktioniert im Browser nur über HTTPS.
+service:
+  port: 80
+resources:
+  app:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 1Gi}
+  audio:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 1Gi}
+nodeSelector: {}
+tolerations: []
+affinity: {}

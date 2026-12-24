@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "emunutes.fullname" . }}-config
+  labels:
+    {{- include "emunutes.labels" (list . "app") | nindent 4 }}
+data:
+  AUDIO_URL: "http://{{ include "emunutes.fullname" . }}-audio:8001"
+  DATA_DIR: /data
+  APP_BUILD: {{ .Values.image.tag | quote }}
+  MAX_UPLOAD_MB: {{ .Values.maxUploadMb | quote }}
+  WHISPER_BASE_URL: {{ .Values.whisper.baseUrl | quote }}
+  WHISPER_MODEL: {{ .Values.whisper.model | quote }}
+  WHISPER_TIMEOUT: {{ .Values.whisper.timeout | quote }}
+  WHISPER_CHUNK_SECONDS: {{ .Values.whisper.chunkSeconds | quote }}
+  WHISPER_VERIFY_TLS: {{ .Values.whisper.verifyTls | quote }}
+  LLM_BASE_URL: {{ .Values.llm.baseUrl | quote }}
+  LLM_MODEL: {{ .Values.llm.model | quote }}
+  LLM_TEMPERATURE: {{ .Values.llm.temperature | quote }}
+  LLM_TIMEOUT: {{ .Values.llm.timeout | quote }}
+  LLM_MAX_CHARS: {{ .Values.llm.maxChars | quote }}
+  LLM_JSON_MODE: {{ .Values.llm.jsonMode | quote }}
+  LLM_VERIFY_TLS: {{ .Values.llm.verifyTls | quote }}
+  {{- with .Values.langfuse.baseUrl }}
+  LANGFUSE_BASE_URL: {{ . | quote }}
+  {{- end }}
+  LANGFUSE_ENVIRONMENT: {{ .Values.langfuse.environment | quote }}
+  LANGFUSE_LOG_CONTENT: {{ .Values.langfuse.logContent | quote }}

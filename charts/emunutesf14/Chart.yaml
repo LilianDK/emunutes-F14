@@ -1,0 +1,6 @@
+apiVersion: v2
+name: emunutesf14
+description: Besprechungsprotokolle mit eigenem Whisper und LLM (Weboberfläche, Audio-Microservice)
+type: application
+version: 0.1.0
+appVersion: "latest"

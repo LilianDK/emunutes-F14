@@ -1,0 +1,29 @@
+# Weboberfläche: auf diesen Service zeigt die HTTPRoute der Plattform
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "emunutes.fullname" . }}
+  labels:
+    {{- include "emunutes.labels" (list . "app") | nindent 4 }}
+spec:
+  selector:
+    {{- include "emunutes.selectorLabels" (list . "app") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+---
+# Audio-Dienst: nur intern, wird von der App aufgerufen
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "emunutes.fullname" . }}-audio
+  labels:
+    {{- include "emunutes.labels" (list . "audio") | nindent 4 }}
+spec:
+  selector:
+    {{- include "emunutes.selectorLabels" (list . "audio") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http

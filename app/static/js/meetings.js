@@ -1,0 +1,78 @@
+// Liste der Besprechungen; fragt den Stand ab, solange etwas verarbeitet wird
+import { $, esc, settings, timecode } from "./dom.js";
+import { api } from "./api.js";
+import { isRunning, state } from "./state.js";
+import { isRecording } from "./recorder.js";
+import { showMeeting } from "./viewer.js";
+
+const POLL_MS = 2000;
+let timer;
+
+const STEPS = {
+  wartet: "Wartet", audio: "Aufnahme wird vorbereitet", transkription: "Whisper schreibt mit", kodierung1: "1. Kodierung",
+  kodierung2: "2. Kodierung", reduktion: "Protokoll wird erstellt",
+};
+
+export function statusHtml(m) {
+  if (m.status === "fertig") return `<span class="status-ok">Fertig</span>${m.notes.length ? '<span class="sub">mit Hinweis</span>' : ""}`;
+  if (m.status === "fehler") return '<span class="status-err">Fehler</span>';
+  if (m.status === "aufnahme") {
+    return m.interrupted && !isRecording(m.id) ? '<span class="status-err">Aufnahme unterbrochen</span>' : '<span class="status-run">Aufnahme läuft …</span>';
+  }
+  const [i, n] = m.progress || [];
+  const part = n > 1 ? ` (${i} von ${n})` : "";
+  const bar = n > 1 ? `<span class="bar"><i style="width:${Math.round(((i - 1) / n) * 100)}%"></i></span>` : "";
+  return `<span class="status-run">${STEPS[m.status]}${part} …</span>${bar}`;
+}
+
+const title = (m) => m.title || m.filename || (m.status === "aufnahme" ? "Laufende Aufnahme" : "Besprechung");
+const day = (iso) => iso.split("-").reverse().join(".");
+
+function render() {
+  $("meeting-count").textContent = state.meetings.length;
+  $("meeting-word").textContent = state.meetings.length === 1 ? "Besprechung" : "Besprechungen";
+  $("empty").hidden = state.meetings.length > 0;
+  $("table-wrap").hidden = !state.meetings.length;
+  $("meeting-rows").innerHTML = state.meetings.map((m) => `
+    <tr data-id="${m.id}" class="${m.id === state.selectedId ? "selected" : ""}">
+      <td><button class="row-open" type="button">${esc(title(m))}</button>${m.participants ? `<span class="sub">${esc(m.participants)}</span>` : ""}</td>
+      <td>${day(m.date)}</td>
+      <td>${m.duration ? timecode(m.duration) : "–"}</td>
+      <td>${statusHtml(m)}</td>
+    </tr>`).join("");
+}
+
+export async function select(id) {
+  state.selectedId = id;
+  settings.set("meeting", id || "");
+  render();
+  await showMeeting(id);
+}
+
+export async function refresh() {
+  clearTimeout(timer);
+  const before = state.meetings.find((m) => m.id === state.selectedId);
+  try {
+    state.meetings = await api.listMeetings();
+  } catch {
+    timer = setTimeout(refresh, POLL_MS * 5);   // Server kurz weg: später wieder versuchen
+    return;
+  }
+  render();
+  const now = state.meetings.find((m) => m.id === state.selectedId);
+  if (JSON.stringify(before) !== JSON.stringify(now)) await showMeeting(now ? now.id : null);
+  if (state.meetings.some(isRunning)) timer = setTimeout(refresh, POLL_MS);
+  else if (state.meetings.some((m) => m.status === "aufnahme")) timer = setTimeout(refresh, POLL_MS * 5);
+}
+
+export async function initMeetings() {
+  $("meeting-rows").addEventListener("click", (e) => {
+    const row = e.target.closest("tr");
+    if (row) select(row.dataset.id);
+  });
+  document.addEventListener("meetings-changed", (e) => (e.detail === undefined ? refresh() : select(e.detail).then(refresh)));
+  await refresh();
+  const last = settings.get("meeting");
+  const first = state.meetings.find((m) => m.id === last) || state.meetings[0];
+  if (first) await select(first.id);
+}

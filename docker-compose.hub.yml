@@ -1,0 +1,8 @@
+# Start mit den fertigen Images von Docker Hub, ohne den Code selbst zu bauen:
+#   DOCKERHUB_USER=<name> docker compose -f docker-compose.yml -f docker-compose.hub.yml pull
+#   DOCKERHUB_USER=<name> docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d
+services:
+  audio:
+    pull_policy: always
+  app:
+    pull_policy: always

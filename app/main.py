@@ -1,0 +1,286 @@
+"""emunutes-F14 · Haupt-API: Web-Oberfläche, Besprechungen, Protokolle und Export.
+
+Aufbau:
+  pipeline.py      Ablauf im Hintergrund (Abschnitte -> Whisper -> LLM), Mitschnitt
+  audio_client.py  Aufrufe an den Audio-Microservice
+  whisper.py       Transkription, erfundene Sätze aussortieren
+  transcript.py    Absätze bilden, für das LLM in Abschnitte teilen
+  llm/             Inhaltsanalyse nach Mayring (Prompt, Antwort, HTTP)
+  gate.py          je Dienst nur eine Anfrage zur Zeit
+  connection.py    Verbindung zu Whisper und LLM aus der .env, Verbindungstest, Fehlertexte
+  storage.py       Besprechungen je Browser
+  profiles.py      Kodierprofile (Kategorien und System-Prompt)
+  categories.py    Kategorien: Standardsatz, Prüfung
+  export.py        HTML und JSON
+  static/          Oberfläche (Aussehen: static/css/theme.css)
+"""
+import asyncio
+import os
+import shutil
+import tempfile
+from contextlib import asynccontextmanager
+from datetime import date
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import Path as PathParam
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+import audio_client
+import config
+import connection
+import export
+import pipeline
+import profiles
+import storage
+import tracing
+from categories import FORMS
+
+HERE = Path(__file__).parent
+# Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
+VERSION = (HERE / "VERSION").read_text(encoding="utf-8").strip()
+BUILD = os.getenv("APP_BUILD", "").strip()  # im Cluster der Image-Tag (sha-…), nur in /api/health
+MAX_BYTES = config.MAX_UPLOAD_MB * 1024 * 1024
+PART_MAX_BYTES = 4 * 1024 * 1024   # eine Minute WAV sind knapp 2 MB
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    pipeline.startup()
+    yield
+    await pipeline.shutdown()
+    tracing.flush()
+
+
+app = FastAPI(title="emunutes-F14", version=VERSION, lifespan=lifespan)
+
+# Kennung des Browsers (von der Oberfläche erzeugt). Keine Anmeldung: Sie trennt nur die Daten der Browser.
+Workspace = Annotated[str, Header(alias="X-Workspace", pattern=r"^[0-9a-f]{32}$")]
+MeetingId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{32}$")]
+
+
+# ---------- Status ----------
+@app.get("/healthz")
+def healthz():
+    """Leichter Lebenszeichen-Check für Kubernetes (prüft weder Audio-Dienst noch KI)."""
+    return {"status": "ok"}
+
+
+@app.get("/api/health")
+async def health():
+    audio, whisper, llm = await asyncio.gather(
+        audio_client.check(), connection.check(connection.whisper()), connection.check(connection.llm()))
+    return {"app": "ok", "version": VERSION, "build": BUILD, "tracing": tracing.enabled(),
+            "tracing_content": config.LANGFUSE_LOG_CONTENT, "max_upload_mb": config.MAX_UPLOAD_MB,
+            "audio": audio, "whisper": whisper, "llm": llm}
+
+
+@app.get("/api/release-notes")
+def release_notes():
+    return {"version": VERSION, "markdown": (HERE / "RELEASE_NOTES.md").read_text(encoding="utf-8")}
+
+
+# ---------- Kodierprofile ----------
+@app.exception_handler(profiles.ProfileError)
+async def profile_error(_request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=400)
+
+
+@app.get("/api/profiles")
+def get_profiles(workspace: Workspace):
+    return {"profiles": profiles.load_all(workspace), "forms": FORMS}
+
+
+@app.post("/api/profiles", status_code=201)
+async def create_profile(body: profiles.Profile, workspace: Workspace):
+    return profiles.save(workspace, body)
+
+
+ProfileId = Annotated[str, PathParam(pattern=r"^[a-z0-9]{1,32}$")]
+
+
+@app.put("/api/profiles/{profile_id}")
+async def update_profile(profile_id: ProfileId, body: profiles.Profile, workspace: Workspace):
+    if not profiles.get(workspace, profile_id):
+        raise HTTPException(404, "Profil nicht gefunden.")
+    return profiles.save(workspace, body, profile_id)
+
+
+@app.delete("/api/profiles/{profile_id}", status_code=204)
+async def delete_profile(profile_id: ProfileId, workspace: Workspace):
+    """Eigenes Profil löschen, eine angepasste Vorlage zurücksetzen."""
+    if not profiles.remove(workspace, profile_id):
+        raise HTTPException(404, "Profil nicht gefunden.")
+
+
+# ---------- Besprechungen ----------
+def _meeting(workspace: str, meeting_id: str) -> dict:
+    meeting = storage.load_meeting(workspace, meeting_id)
+    if meeting is None:
+        raise HTTPException(404, "Besprechung nicht gefunden.")
+    return meeting
+
+
+@app.get("/api/meetings")
+def list_meetings(workspace: Workspace):
+    return storage.list_meetings(workspace)
+
+
+class MeetingFields(BaseModel):
+    """Angaben zur Besprechung."""
+    title: str = Field("", max_length=200)
+    date: str = Field("", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
+    participants: str = Field("", max_length=1000)
+    terms: str = Field("", max_length=1000)
+    language: Literal["", "de", "en"] = "de"
+    profile: str = Field(profiles.STANDARD, pattern=r"^[a-z0-9]{1,32}$")
+
+    def values(self) -> dict:
+        values = {k: getattr(self, k).strip() for k in MeetingFields.model_fields}
+        try:
+            values["date"] = (date.fromisoformat(values["date"]) if values["date"] else date.today()).isoformat()
+        except ValueError:
+            raise HTTPException(422, "Das Datum gibt es nicht.")
+        return values
+
+
+class Upload(MeetingFields):
+    file: UploadFile
+
+
+# Alle ändernden Endpunkte sind async: Sie laufen dann nacheinander mit der Verarbeitung statt gleichzeitig in Threads.
+@app.post("/api/meetings", status_code=202)
+async def create_meeting(workspace: Workspace, body: Annotated[Upload, Form(media_type="multipart/form-data")]):
+    """Aufnahme-Datei annehmen und im Hintergrund verarbeiten. Den Stand liefert GET /api/meetings/{id}."""
+    if (body.file.size or 0) > MAX_BYTES:
+        raise HTTPException(413, f"Datei größer als {config.MAX_UPLOAD_MB} MB.")
+    fields = MeetingFields(**body.model_dump(exclude={"file"})).values()
+    source = Path(tempfile.mkdtemp(prefix="emunutes-")) / "source"
+    try:
+        with source.open("wb") as out:
+            await asyncio.to_thread(shutil.copyfileobj, body.file.file, out)
+        meeting = storage.new_meeting(**fields, filename=body.file.filename)
+        storage.create_meeting(workspace, meeting)
+    except BaseException:
+        shutil.rmtree(source.parent, ignore_errors=True)
+        raise
+    pipeline.start_upload(workspace, meeting["id"], source)
+    return storage.summary(meeting)
+
+
+@app.get("/api/meetings/{meeting_id}")
+def get_meeting(meeting_id: MeetingId, workspace: Workspace):
+    meeting = _meeting(workspace, meeting_id)
+    return {**meeting, **storage.summary(meeting)}
+
+
+@app.delete("/api/meetings/{meeting_id}", status_code=204)
+async def delete_meeting(meeting_id: MeetingId, workspace: Workspace):
+    """Aufnahme, Transkript und Protokoll endgültig löschen; eine laufende Verarbeitung bricht beim nächsten Schritt ab."""
+    if not storage.delete_meeting(workspace, meeting_id):
+        raise HTTPException(404, "Besprechung nicht gefunden.")
+
+
+class Process(BaseModel):
+    profile: str = Field(pattern=r"^[a-z0-9]{1,32}$")
+
+
+@app.post("/api/meetings/{meeting_id}/process", status_code=202)
+async def process(meeting_id: MeetingId, workspace: Workspace, body: Process | None = None):
+    """Nach einem Fehler weitermachen oder neu auswerten, z. B. mit einem anderen Kodierprofil."""
+    meeting = _meeting(workspace, meeting_id)
+    if meeting["status"] in storage.RUNNING or meeting["status"] == "aufnahme":
+        raise HTTPException(409, "Die Besprechung wird gerade verarbeitet.")
+    if not meeting["complete"]:
+        raise HTTPException(409, "Zu dieser Besprechung gibt es keine Aufnahme mehr.")
+    return storage.summary(pipeline.process(workspace, meeting, **(body.model_dump() if body else {})))
+
+
+# ---------- Aufnahme im Browser ----------
+@app.post("/api/recordings", status_code=201)
+async def start_recording(body: MeetingFields, workspace: Workspace):
+    """Besprechung anlegen; die Aufnahme folgt laufend in kurzen Abschnitten."""
+    meeting = storage.new_meeting(**body.values(), status="aufnahme")
+    storage.create_meeting(workspace, meeting)
+    return storage.summary(meeting)
+
+
+def _recording(workspace: str, meeting_id: str) -> dict:
+    meeting = _meeting(workspace, meeting_id)
+    if meeting["status"] != "aufnahme":
+        raise HTTPException(409, "Diese Aufnahme ist bereits beendet.")
+    return meeting
+
+
+@app.put("/api/recordings/{meeting_id}/parts/{index}")
+async def add_part(meeting_id: MeetingId, index: int, request: Request, workspace: Workspace,
+                   start: float = Query(ge=0, le=360000)):
+    """Abschnitt als WAV (16 kHz, mono, 16 Bit). Die Nummern müssen lückenlos sein, Wiederholungen sind erlaubt."""
+    wav = bytearray()
+    async for block in request.stream():
+        wav += block
+        if len(wav) > PART_MAX_BYTES:
+            raise HTTPException(413, "Der Abschnitt ist zu groß.")
+    if wav[:4] != b"RIFF" or wav[8:12] != b"WAVE" or len(wav) < 44:
+        raise HTTPException(422, "Der Abschnitt ist keine WAV-Datei.")
+    meeting = _recording(workspace, meeting_id)
+    if index > len(meeting["parts"]) or index < 0:
+        raise HTTPException(409, f"Abschnitt {len(meeting['parts'])} fehlt.")
+    pipeline.add_part(workspace, meeting, index, start, bytes(wav))
+    return {"saved": index}
+
+
+@app.get("/api/recordings/{meeting_id}/live")
+def live(meeting_id: MeetingId, workspace: Workspace, paragraphs: int = Query(0, ge=0), codings: int = Query(0, ge=0)):
+    """Mitschnitt: was seit den schon bekannten Absätzen und Kodierungen dazugekommen ist,
+    dazu der aktuelle Stand der Zusammenfassung je Kategorie."""
+    meeting = _meeting(workspace, meeting_id)
+    first = meeting["iterations"][0] if meeting["iterations"] else {"codings": []}
+    return {"transcript": meeting["transcript"][paragraphs:], "codings": first["codings"][codings:],
+            "summaries": first.get("summaries", []), "error": meeting["live_error"],
+            "waiting": len(meeting["parts"]) - meeting["parts_done"], "uncoded": len(meeting["transcript"]) - meeting["coded"]}
+
+
+class Finish(MeetingFields):
+    parts: int = Field(ge=0)
+
+
+@app.post("/api/recordings/{meeting_id}/finish", status_code=202)
+async def finish_recording(meeting_id: MeetingId, workspace: Workspace, body: Finish | None = None):
+    """Aufnahme beenden und das Protokoll erstellen. Ohne Angaben: eine unterbrochene Aufnahme abschließen."""
+    meeting = _recording(workspace, meeting_id)
+    if body and body.parts != len(meeting["parts"]):
+        raise HTTPException(409, f"Es sind {len(meeting['parts'])} von {body.parts} Abschnitten angekommen.")
+    if not meeting["parts"]:
+        raise HTTPException(409, "Die Aufnahme ist leer.")
+    changes = body.values() if body else {}
+    return storage.summary(pipeline.process(workspace, meeting, complete=True, **changes))
+
+
+# ---------- Export ----------
+@app.get("/api/meetings/{meeting_id}/export.{ending}")
+def export_meeting(meeting_id: MeetingId, ending: Literal[tuple(export.FORMATS)], workspace: Workspace):
+    """HTML: lesbares Protokoll mit Anhang. JSON: vollständiger Datensatz, auch schon vor der zweiten Iteration."""
+    meeting = _meeting(workspace, meeting_id)
+    build, media_type = export.FORMATS[ending]
+    try:
+        content = build(meeting)
+    except export.NotReady as exc:
+        raise HTTPException(409, str(exc))
+    name = export.filename(meeting, ending)
+    return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ---------- Oberfläche ----------
+@app.middleware("http")
+async def no_stale_static(request, call_next):
+    """Oberfläche immer neu prüfen (kein alter Stand nach Updates), Gesprächsinhalte nie im Browser-Cache ablegen."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
+    return response
+
+
+app.mount("/", StaticFiles(directory=HERE / "static", html=True), name="static")

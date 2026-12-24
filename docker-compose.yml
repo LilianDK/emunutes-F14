@@ -1,0 +1,88 @@
+name: emunutes-f14  # Docker verlangt Kleinbuchstaben
+
+services:
+  audio:
+    build: ./audio
+    image: ${DOCKERHUB_USER:-emunutes}/emunutes-f14-audio:${TAG:-latest}
+    restart: unless-stopped
+    # nur intern erreichbar; zum Debuggen ggf. "8001:8001" freigeben
+
+  app:
+    build: ./app
+    image: ${DOCKERHUB_USER:-emunutes}/emunutes-f14-app:${TAG:-latest}
+    restart: unless-stopped
+    depends_on: [audio]
+    ports:
+      - "${APP_PORT:-8766}:8000"
+    environment:
+      AUDIO_URL: http://audio:8001
+      DATA_DIR: /data
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1000}
+      WHISPER_BASE_URL: ${WHISPER_BASE_URL:-http://host.docker.internal:8000/v1}
+      WHISPER_MODEL: ${WHISPER_MODEL:-openai/whisper-large-v3}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:-}
+      WHISPER_TIMEOUT: ${WHISPER_TIMEOUT:-600}
+      WHISPER_CHUNK_SECONDS: ${WHISPER_CHUNK_SECONDS:-300}
+      WHISPER_VERIFY_TLS: ${WHISPER_VERIFY_TLS:-true}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-gemma4}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-600}
+      LLM_MAX_CHARS: ${LLM_MAX_CHARS:-12000}
+      LLM_JSON_MODE: ${LLM_JSON_MODE:-true}
+      LLM_VERIFY_TLS: ${LLM_VERIFY_TLS:-true}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-http://host.docker.internal:3000}
+      LANGFUSE_ENVIRONMENT: ${LANGFUSE_ENVIRONMENT:-default}
+      LANGFUSE_LOG_CONTENT: ${LANGFUSE_LOG_CONTENT:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/data
+
+  # Optional: Whisper large-v3 direkt mitstarten (README, Abschnitt „Whisper anschließen“)
+  #   docker compose --profile whisper up -d
+  # Danach in der .env WHISPER_BASE_URL=http://whisper:8000/v1 und WHISPER_MODEL=Systran/faster-whisper-large-v3 setzen.
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu   # mit NVIDIA-Grafikkarte: 0.8.3-cuda
+    profiles: [whisper]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WHISPER_PORT:-8010}:8000"      # nur lokal, um das Modell zu laden
+    volumes:
+      - whisper:/home/ubuntu/.cache/huggingface/hub
+    # Mit NVIDIA-Grafikkarte die folgenden Zeilen einkommentieren:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # Optional: lokales Sprachmodell direkt mitstarten
+  #   docker compose --profile ollama up -d
+  #   docker compose exec ollama ollama pull gemma4
+  # Danach in der .env LLM_BASE_URL=http://ollama:11434/v1 setzen.
+  ollama:
+    image: ollama/ollama:0.40.24
+    profiles: [ollama]
+    restart: unless-stopped
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "16384"   # Standard ist zu klein für längere Abschnitte
+    volumes:
+      - ollama:/root/.ollama
+    # Mit NVIDIA-Grafikkarte die folgenden Zeilen einkommentieren:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  whisper:
+  ollama:

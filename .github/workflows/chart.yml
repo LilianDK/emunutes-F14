@@ -1,0 +1,19 @@
+name: chart-check
+
+# Prüft den Chart mit den Cluster-Werten, bevor Argo CD sie sieht.
+on:
+  push:
+    paths: ["charts/**"]
+  pull_request:
+    paths: ["charts/**"]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: helm lint
+        run: helm lint charts/emunutesf14 -f charts/emunutesf14/values-prod.yaml --strict
+      - name: helm template
+        run: helm template emunutesf14 charts/emunutesf14 -f charts/emunutesf14/values-prod.yaml > /dev/null

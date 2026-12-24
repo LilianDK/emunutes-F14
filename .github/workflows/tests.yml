@@ -1,0 +1,30 @@
+name: tests
+
+# Unit- und API-Tests für App und Audio-Dienst (ohne echte KI, ohne Docker)
+on:
+  push:
+    paths: ["app/**", "audio/**", ".github/workflows/tests.yml"]
+  pull_request:
+    paths: ["app/**", "audio/**", ".github/workflows/tests.yml"]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [app, audio]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ${{ matrix.service }}/requirements*.txt
+      - name: ffmpeg für den Audio-Dienst
+        if: matrix.service == 'audio'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
