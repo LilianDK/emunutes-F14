@@ -37,6 +37,9 @@ anderen Rechner aus nutzt, braucht also HTTPS davor.
 5. **Exportieren** als HTML (zum Lesen und Weitergeben) oder JSON (zum Weiterverarbeiten). Beide enthalten Protokoll,
    Kategoriensystem, beide Iterationen und die Rohfassung.
 
+Löschen geht über den Papierkorb in der Liste oder in der Ansicht rechts, jeweils nach einer Rückfrage. Danach sind Aufnahme,
+Rohfassung, Kodierungen und Protokoll endgültig weg.
+
 ## Kodierung nach Mayring
 
 Die App folgt der zusammenfassenden Inhaltsanalyse und verbindet vorgegebene Kategorien mit einem Leitfaden:

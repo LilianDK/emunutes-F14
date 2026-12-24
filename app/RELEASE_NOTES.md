@@ -11,7 +11,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 ## Versionen
 
 ### 0.2.1
-- Der Orbit ist jetzt eine 3D-Kugel, die sich langsam dreht und wie ein Herz schlägt: Doppelschlag, dann Pause
+- Der Orbit ist jetzt eine 3D-Kugel aus Milchglas, in der Lila und Hellblau ineinanderfließen. Sie schlägt wie ein Herz: Doppelschlag, dann Pause
+- Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage
+- Behoben: Nach „Neu auswerten“ schloss sich die Ansicht rechts
 
 ### 0.2.0
 - Dritte Spalte: Neben Rohfassung und Kodierung steht jetzt je Kategorie eine kurze Zusammenfassung. Sie aktualisiert sich während der Aufnahme

@@ -1,9 +1,8 @@
-// Orbit während der Aufnahme: eine leuchtende 3D-Kugel, die sich dreht und wie ein Herz schlägt, umkreist von zwei Bahnen.
+// Orbit während der Aufnahme: eine Kugel aus Milchglas, in der Pastelltöne ineinanderfließen und die wie ein Herz schlägt.
 // Sie wird mit der Stimme heller und größer. Farben: css/theme.css (--orb-…).
 
 const FPS = 30;
 const BEAT = 1.25;           // Sekunden je Herzschlag, knapp 50 in der Minute: ruhig
-const RIPPLE = 2.2;          // so lange läuft ein Ring nach außen
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -22,26 +21,26 @@ function glow(rgb) {
   return c;
 }
 
-// Zwei Bahnen um die Kugel: Radius (1 = Kugel), Kippung nach vorn und zur Seite, Tempo der Lichtpunkte darauf
-const RINGS = [
-  { r: 1.42, tilt: 1.22, roll: -0.32, speed: 0.5, tone: "hot", moons: 3 },
-  { r: 1.78, tilt: 1.3, roll: 0.26, speed: -0.32, tone: "mid", moons: 4 },
+// Farbwolken im Glas: Abstand von der Mitte und Größe (1 = Radius der Kugel), Tempo, Startwinkel, Deckkraft
+const CLOUDS = [
+  { tone: "hot", off: 0.52, size: 2.1, speed: 0.31, from: 3.6, light: 0.9 },
+  { tone: "mid", off: 0.55, size: 2.2, speed: -0.24, from: 0.6, light: 0.85 },
+  { tone: "hot", off: 0.6, size: 1.5, speed: -0.38, from: 1.9, light: 0.6 },
+  { tone: "mid", off: 0.45, size: 1.6, speed: 0.45, from: 5.2, light: 0.6 },
 ];
-const SURFACE = 520;         // Lichtpunkte auf der Kugel
+const GLASS = 640;           // Kantenlänge des Zwischenbilds, in dem die Kugel entsteht
 
-/** Punkte gleichmäßig auf einer Kugel verteilt (Fibonacci-Spirale). */
-function makeSurface() {
-  return Array.from({ length: SURFACE }, (_, i) => {
-    const y = 1 - (2 * (i + 0.5)) / SURFACE, ring = Math.sqrt(1 - y * y), a = i * 2.39996;
-    return { x: Math.cos(a) * ring, y, z: Math.sin(a) * ring, hot: Math.sin(a * 0.5 + y * 5) > 0 };
-  });
-}
-
-function makeDust() {
-  return Array.from({ length: 60 }, () => ({
-    a: rand(0, TAU), r: rand(0.75, 1.5), speed: rand(0.02, 0.06), bob: rand(0, TAU),
-    size: Math.random() < 0.2 ? rand(28, 56) : rand(9, 20), light: rand(0.35, 0.8), hot: Math.random() < 0.5,
-  }));
+/** Feines Korn, damit das Glas matt statt glatt wirkt. */
+function makeGrain() {
+  const c = document.createElement("canvas");
+  c.width = c.height = GLASS;
+  const g = c.getContext("2d"), image = g.createImageData(GLASS, GLASS);
+  for (let i = 0; i < image.data.length; i += 4) {
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = Math.random() < 0.5 ? 0 : 255;
+    image.data[i + 3] = Math.random() * 9;
+  }
+  g.putImageData(image, 0, 0);
+  return c;
 }
 
 /** Herzschlag: kräftiger erster und leiserer zweiter Schlag, danach Ruhe. t = Sekunden seit Beginn des Schlags, Ergebnis 0 bis 1. */
@@ -52,12 +51,17 @@ function heartbeat(t) {
 
 export function createOrb(canvas, getLevel, isPaused) {
   const ctx = canvas.getContext("2d");
-  const tones = { hot: color("--orb-hot"), mid: color("--orb-mid"), deep: color("--orb-deep"), core: color("--orb-core"), dark: color("--orb-dark") };
+  const tones = { hot: color("--orb-hot"), mid: color("--orb-mid"), deep: color("--orb-deep"), core: color("--orb-core"), milk: color("--orb-milk"), shade: color("--orb-dark") };
   const lights = Object.fromEntries(Object.entries(tones).map(([name, rgb]) => [name, glow(rgb)]));
-  const surface = makeSurface(), dust = makeDust();
-  const ripples = [];
+  const grain = makeGrain();
+  const glass = document.createElement("canvas");
+  glass.width = glass.height = GLASS;
+  const g = glass.getContext("2d");
+  const dust = Array.from({ length: 16 }, () => ({
+    a: rand(0, TAU), r: rand(0.8, 1.5), speed: rand(0.01, 0.04), bob: rand(0, TAU), size: rand(20, 70), light: rand(0.12, 0.35), hot: Math.random() < 0.5,
+  }));
   let w = 0, h = 0, unit = 1, cx = 0, cy = 0, scale = 1;
-  let voice = 0, clock = 0, beats = 0, last = 0, frame = 0, dim = 1;
+  let voice = 0, clock = 0, last = 0, frame = 0, dim = 1;
 
   function resize() {
     const ratio = Math.min(devicePixelRatio || 1, 1.5);
@@ -70,100 +74,55 @@ export function createOrb(canvas, getLevel, isPaused) {
     draw();
   }
 
-  const spot = (image, x, y, size, light) => {
-    ctx.globalAlpha = Math.max(0, Math.min(1, light));
-    ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
+  const spot = (target, image, x, y, size, light) => {
+    target.globalAlpha = Math.max(0, Math.min(1, light));
+    target.drawImage(image, x - size / 2, y - size / 2, size, size);
   };
 
-  /** Punkt auf einer gekippten Bahn; z > 0 liegt vor der Kugel. */
-  function onRing(ring, a, radius) {
-    const x = Math.cos(a) * ring.r, flat = Math.sin(a) * ring.r;
-    const y = flat * Math.cos(ring.tilt), z = flat * Math.sin(ring.tilt);
-    const near = 1 + z * 0.12;                                       // vorn etwas größer
-    return { x: cx + (x * Math.cos(ring.roll) - y * Math.sin(ring.roll)) * radius * near,
-      y: cy + (x * Math.sin(ring.roll) + y * Math.cos(ring.roll)) * radius * near, z, near };
-  }
-
-  /** Hälfte der Bahnen hinter (front = false) oder vor der Kugel. */
-  function drawRings(front, radius, power) {
-    for (const ring of RINGS) {
-      ctx.beginPath();
-      for (let i = 0; i <= 60; i++) {
-        const p = onRing(ring, (front ? 0 : Math.PI) + (i / 60) * Math.PI, radius);
-        if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
-      }
-      ctx.strokeStyle = `rgb(${tones[ring.tone]})`;
-      for (const [width, light] of [[9, 0.12], [2.2, front ? 0.7 : 0.3]]) {   // breiter Schein unter der feinen Linie
-        ctx.lineWidth = width * scale;
-        ctx.globalAlpha = Math.min(1, light * power);
-        ctx.stroke();
-      }
-      for (let m = 0; m < ring.moons; m++) {
-        const p = onRing(ring, clock * ring.speed + (m * TAU) / ring.moons, radius);
-        if (p.z > 0 !== front) continue;
-        spot(lights[ring.tone], p.x, p.y, 46 * scale * p.near, (front ? 0.8 : 0.4) * power);
-        spot(lights.core, p.x, p.y, 18 * scale * p.near, (front ? 1 : 0.5) * power);
-      }
+  /** Kugel aus Milchglas im Zwischenbild zeichnen: Farbwolken, Licht von innen, Schatten, heller Rand, weicher Umriss. */
+  function drawGlass(pulse) {
+    const m = GLASS / 2, r = m;
+    const fill = (stops, x = m, y = m, size = r) => {                 // stops: [Stelle, Farbe, Deckkraft] von der Mitte (x, y) nach außen
+      const shade = g.createRadialGradient(x, y, 0, x, y, size);
+      for (const [at, tone, alpha] of stops) shade.addColorStop(at, `rgba(${tones[tone]},${alpha})`);
+      g.globalAlpha = 1;
+      g.fillStyle = shade;
+      g.fillRect(0, 0, GLASS, GLASS);
+    };
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
+    g.fillStyle = `rgb(${tones.milk})`;
+    g.fillRect(0, 0, GLASS, GLASS);
+    for (const c of CLOUDS) {
+      const a = c.from + clock * c.speed;
+      spot(g, lights[c.tone], m + Math.cos(a) * c.off * r, m + Math.sin(a * 1.2) * c.off * r, c.size * r, c.light);
     }
-  }
-
-  function drawBall(radius, power, pulse) {
-    // Körper: Licht von links oben, Schatten nach rechts unten. Das macht aus der Scheibe eine Kugel.
-    const body = ctx.createRadialGradient(cx - radius * 0.38, cy - radius * 0.42, radius * 0.05, cx, cy, radius);
-    for (const [at, tone] of [[0, "core"], [0.24, "hot"], [0.55, "mid"], [0.83, "deep"], [1, "dark"]]) body.addColorStop(at, `rgb(${tones[tone]})`);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, TAU);
-    ctx.globalAlpha = 0.45 + 0.5 * dim;
-    ctx.fillStyle = body;
-    ctx.fill();
-    ctx.clip();                                                      // alles Weitere bleibt auf der Kugel
-    spot(lights.hot, cx + radius * 0.55, cy + radius * 0.75, radius * 1.3, 0.45 * power);   // Gegenlicht am unteren Rand
-    spot(lights.core, cx - radius * 0.1, cy - radius * 0.05, radius * 2, 0.4 * pulse * power);   // von innen heller beim Schlag
-
-    // Lichtpunkte drehen sich mit der Oberfläche; zum Rand hin werden sie kleiner und verschwinden dahinter
-    const turn = clock * 0.35, lean = 0.35;
-    for (const p of surface) {
-      const x = p.x * Math.cos(turn) + p.z * Math.sin(turn), z0 = p.z * Math.cos(turn) - p.x * Math.sin(turn);
-      const y = p.y * Math.cos(lean) - z0 * Math.sin(lean), z = p.y * Math.sin(lean) + z0 * Math.cos(lean);
-      if (z < 0.02) continue;
-      const wave = 0.6 + 0.4 * Math.sin(p.y * 6 + p.x * 4 - clock * 2);
-      spot(p.hot ? lights.core : lights.hot, cx + x * radius * 0.985, cy + y * radius * 0.985, (4 + 9 * z) * scale * (1 + 0.5 * voice),
-        (0.25 + 0.65 * z) * wave * power);
-    }
-    ctx.restore();
-    spot(lights.core, cx - radius * 0.4, cy - radius * 0.46, radius * 0.62, 0.7 * power);    // weicher Glanz
+    spot(g, lights.core, m, m + r * 0.1, r * (1.3 + 0.4 * pulse), 0.25 + 0.5 * pulse + 0.2 * voice);   // Leuchten von innen
+    // Licht von links oben: Mit dem Abstand davon wird das Glas dunkler, erst das macht aus der Scheibe eine Kugel
+    fill([[0, "deep", 0], [0.42, "deep", 0], [0.72, "deep", 0.42], [0.9, "shade", 0.72], [1, "shade", 0.85]], m - r * 0.4, m - r * 0.46, r * 1.62);
+    spot(g, lights.hot, m + r * 0.6, m + r * 0.66, r * 0.9, 0.42);                  // zurückgeworfenes Licht in der Schattenseite
+    spot(g, lights.core, m - r * 0.4, m - r * 0.48, r * 1.05, 0.85);                // matter Glanz, bewusst groß und weich
+    fill([[0, "core", 0], [0.86, "core", 0], [0.965, "core", 0.42], [1, "core", 0.5]]);    // am Rand fängt sich das Licht
+    g.drawImage(grain, 0, 0);
+    // Umriss weich ausblenden, in der Mitte ein wenig durchscheinend
+    g.globalCompositeOperation = "destination-in";
+    fill([[0, "core", 0.94], [0.75, "core", 0.88], [0.965, "core", 0.8], [1, "core", 0]]);
   }
 
   function draw() {
     const pulse = heartbeat(clock % BEAT);
-    const power = (0.8 + 0.2 * pulse + 0.25 * voice) * dim;
-    const radius = 0.46 * unit * (1 + (0.15 * pulse + 0.08 * voice) * dim);
-    // Normal übereinander statt aufaddiert: So bleiben die Farben zart und brennen nicht zu Weiß aus
+    const radius = 0.47 * unit * (1 + (0.14 * pulse + 0.08 * voice) * dim);
     ctx.clearRect(0, 0, w, h);
-    spot(lights.deep, cx, cy, unit * 2.8 + radius, 0.55 * power);
-    spot(lights.mid, cx, cy, radius * (3.1 + 0.5 * pulse), (0.35 + 0.3 * pulse) * power);
-
+    // Schein um die Kugel: weitet sich mit jedem Schlag
+    spot(ctx, lights.deep, cx, cy, unit * 3, 0.5 * dim);
+    spot(ctx, lights.mid, cx, cy, radius * (3.3 + 0.7 * pulse + 0.4 * voice), (0.4 + 0.3 * pulse) * dim);
+    spot(ctx, lights.hot, cx - radius * 0.3, cy - radius * 0.2, radius * (2.7 + 0.5 * pulse), (0.3 + 0.2 * pulse) * dim);
     for (const d of dust) {
-      const a = d.a + clock * d.speed, r = (d.r + 0.02 * Math.sin(clock * 0.8 + d.bob)) * unit;
-      spot(d.hot ? lights.hot : lights.mid, cx + Math.cos(a) * r * 1.2, cy + Math.sin(a) * r * 0.85,
-        d.size * scale, d.light * (0.75 + 0.25 * Math.sin(clock * 1.1 + d.bob)) * power * (d.size > 25 ? 0.5 : 1));
+      const a = d.a + clock * d.speed, r = (d.r + 0.03 * Math.sin(clock * 0.6 + d.bob)) * unit;
+      spot(ctx, d.hot ? lights.hot : lights.mid, cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 0.8, d.size * scale, d.light * dim);
     }
-
-    // Mit jedem Herzschlag löst sich ein weicher Ring von der Kugel
-    for (const age of ripples) {
-      const life = age / RIPPLE;
-      ctx.globalAlpha = 0.4 * (1 - life) ** 2 * dim;
-      ctx.strokeStyle = `rgb(${tones.hot})`;
-      ctx.lineWidth = (3 + 14 * life) * scale;
-      ctx.beginPath();
-      ctx.arc(cx, cy, (0.48 + 0.6 * life) * unit, 0, TAU);
-      ctx.stroke();
-    }
-
-    drawRings(false, radius, power);
-    drawBall(radius, power, pulse);
-    drawRings(true, radius, power);
+    drawGlass(pulse);
+    spot(ctx, glass, cx, cy, radius * 2, 0.45 + 0.55 * dim);
   }
 
   function step(now) {
@@ -175,12 +134,7 @@ export function createOrb(canvas, getLevel, isPaused) {
     dim += ((paused ? 0.4 : 1) - dim) * 0.1;
     const level = getLevel();
     voice += (level - voice) * (level > voice ? 0.25 : 0.08);        // sanft hoch, langsam zurück
-    if (!paused) {
-      clock += dt;
-      if (Math.floor(clock / BEAT) > beats) { beats = Math.floor(clock / BEAT); ripples.push(0); }
-      ripples.forEach((age, i) => { ripples[i] = age + dt; });
-      while (ripples.length && ripples[0] >= RIPPLE) ripples.shift();
-    }
+    if (!paused) clock += dt;
     draw();
   }
 

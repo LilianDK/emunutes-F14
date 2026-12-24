@@ -3,10 +3,12 @@ import { $, esc, settings, timecode } from "./dom.js";
 import { api } from "./api.js";
 import { isRunning, state } from "./state.js";
 import { isRecording } from "./recorder.js";
+import { TRASH, confirmHtml, remove, title } from "./remove.js";
 import { showMeeting } from "./viewer.js";
 
 const POLL_MS = 2000;
 let timer;
+let asking = null;       // { id, error }: für diese Besprechung ist die Rückfrage zum Löschen offen
 
 const STEPS = {
   wartet: "Wartet", audio: "Aufnahme wird vorbereitet", transkription: "Whisper schreibt mit", kodierung1: "1. Kodierung",
@@ -25,7 +27,6 @@ export function statusHtml(m) {
   return `<span class="status-run">${STEPS[m.status]}${part} …</span>${bar}`;
 }
 
-const title = (m) => m.title || m.filename || (m.status === "aufnahme" ? "Laufende Aufnahme" : "Besprechung");
 const day = (iso) => iso.split("-").reverse().join(".");
 
 function render() {
@@ -39,7 +40,19 @@ function render() {
       <td>${day(m.date)}</td>
       <td>${m.duration ? timecode(m.duration) : "–"}</td>
       <td>${statusHtml(m)}</td>
-    </tr>`).join("");
+      <td class="row-delete">${isRecording(m.id) ? "" : `<button type="button" class="delete" data-delete="ask" title="Löschen" aria-label="${esc(title(m))} löschen">${TRASH}</button>`}</td>
+    </tr>${asking?.id === m.id ? `<tr data-id="${m.id}" class="row-confirm"><td colspan="5">${confirmHtml(m, asking.error)}</td></tr>` : ""}`).join("");
+}
+
+async function onDelete(action, id) {
+  if (action === "yes") {
+    try { await remove(id); asking = null; } catch (err) { asking = { id, error: err.message }; }
+  } else {
+    asking = action === "ask" && asking?.id !== id ? { id } : null;
+  }
+  render();
+  const row = $("meeting-rows").querySelector(`tr[data-id="${id}"]`);
+  (asking ? $("meeting-rows").querySelector('.row-confirm [data-delete="no"]') : row?.querySelector(".delete"))?.focus();
 }
 
 export async function select(id) {
@@ -68,9 +81,11 @@ export async function refresh() {
 export async function initMeetings() {
   $("meeting-rows").addEventListener("click", (e) => {
     const row = e.target.closest("tr");
-    if (row) select(row.dataset.id);
+    const button = e.target.closest("[data-delete]");
+    if (button) onDelete(button.dataset.delete, row.dataset.id);
+    else if (row && !row.classList.contains("row-confirm")) select(row.dataset.id);
   });
-  document.addEventListener("meetings-changed", (e) => (e.detail === undefined ? refresh() : select(e.detail).then(refresh)));
+  document.addEventListener("meetings-changed", (e) => (e.detail.id === undefined ? refresh() : select(e.detail.id).then(refresh)));
   await refresh();
   const last = settings.get("meeting");
   const first = state.meetings.find((m) => m.id === last) || state.meetings[0];

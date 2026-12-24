@@ -5,12 +5,14 @@ import { isRunning, state } from "./state.js";
 import { categoryTag, duty } from "./categories.js";
 import { profileOptions } from "./profiles.js";
 import { isRecording } from "./recorder.js";
+import { TRASH, confirmHtml, remove, title } from "./remove.js";
 import { changed, retry } from "./upload.js";
 
 let meeting = null;      // vollständige Besprechung in der Ansicht
 let tab = "minutes";
 let iteration = 2;       // gezeigte Iteration der Kodierung
 let playerFile = null;
+let asking = false;      // Rückfrage zum Löschen ist offen
 
 const time = (s) => (s === null || s === undefined ? "" : ` <button class="time" type="button" data-time="${s}" title="Zur Textstelle">${timecode(s)}</button>`);
 const list = (items, html) => `<ul>${items.map((i) => `<li>${html(i)}</li>`).join("")}</ul>`;
@@ -65,7 +67,7 @@ function sourceHtml(m) {
 
 function render() {
   const m = meeting;
-  $("viewer-title").textContent = m.title || m.filename || (m.status === "aufnahme" ? "Laufende Aufnahme" : "Besprechung");
+  $("viewer-title").textContent = title(m);
   for (const name of ["minutes", "source"]) $(`tab-${name}`).setAttribute("aria-selected", String(name === tab));
   const notices = (m.error ? `<div class="notice warn">${esc(m.error)}</div>` : "")
     + m.notes.map((n) => `<div class="notice warn">${esc(n)}</div>`).join("");
@@ -77,6 +79,7 @@ function render() {
 }
 
 function renderFoot(m) {
+  if (asking) { $("viewer-foot").innerHTML = confirmHtml(m); return; }
   const button = (action, text, kind = "secondary") => `<button type="button" class="${kind}" data-action="${action}">${text}</button>`;
   const hasFile = state.files.has(m.id);
   const recording = m.status === "aufnahme";
@@ -91,7 +94,7 @@ function renderFoot(m) {
     idle && !m.can_process && hasFile && button("retry", "Erneut hochladen", "primary"),
     hasFile && button("audio", "Audio speichern"),
     '<span class="spacer"></span>',
-    !isRecording(m.id) && button("delete", "Löschen", "ghost"),
+    !isRecording(m.id) && button("delete", `${TRASH} Löschen`, "delete"),
   ].filter(Boolean).join("");
 }
 
@@ -131,7 +134,7 @@ function play(seconds, start = true) {
 }
 
 export async function showMeeting(id) {
-  if (id && id !== meeting?.id) { tab = "minutes"; iteration = 2; $("viewer-msg").textContent = ""; }
+  if (id && id !== meeting?.id) { tab = "minutes"; iteration = 2; asking = false; $("viewer-msg").textContent = ""; }
   let loaded = null;
   if (id) {
     try { loaded = await api.getMeeting(id); } catch { /* inzwischen gelöscht */ }
@@ -151,17 +154,7 @@ const actions = {
   process: async (m) => { await api.process(m.id, $("again-profile").value); changed(); },
   finish: async (m) => { await api.finishRecording(m.id); changed(); },
   retry: async (m) => { await retry(m); },
-  delete: async (m, button) => {
-    if (!button.dataset.sure) {   // zweiter Klick bestätigt
-      button.dataset.sure = "1";
-      button.textContent = "Endgültig löschen?";
-      setTimeout(() => { if (button.isConnected) { delete button.dataset.sure; button.textContent = "Löschen"; } }, 4000);
-      return;
-    }
-    await api.deleteMeeting(m.id);
-    state.files.delete(m.id);
-    changed(null);
-  },
+  delete: async (m) => { asking = true; renderFoot(m); $("viewer-foot").querySelector('[data-delete="no"]').focus(); },
 };
 
 export function initViewer() {
@@ -174,9 +167,17 @@ export function initViewer() {
     if (from !== undefined) play(Number(from));
   });
   $("viewer-foot").addEventListener("click", async (e) => {
-    const button = e.target.closest("[data-action]");
+    const button = e.target.closest("[data-action], [data-delete]");
     if (!button) return;
     $("viewer-msg").textContent = "";
+    if (button.dataset.delete) {
+      asking = false;
+      renderFoot(meeting);
+      if (button.dataset.delete === "yes") {
+        try { await remove(meeting.id); } catch (err) { $("viewer-msg").innerHTML = errorHtml(err.message); }
+      }
+      return;
+    }
     try { await actions[button.dataset.action](meeting, button); } catch (err) { $("viewer-msg").innerHTML = errorHtml(err.message); }
   });
 }
