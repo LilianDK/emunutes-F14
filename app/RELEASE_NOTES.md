@@ -10,6 +10,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.2.1
+- Der Orbit ist jetzt eine 3D-Kugel, die sich langsam dreht und wie ein Herz schlägt: Doppelschlag, dann Pause
+
 ### 0.2.0
 - Dritte Spalte: Neben Rohfassung und Kodierung steht jetzt je Kategorie eine kurze Zusammenfassung. Sie aktualisiert sich während der Aufnahme
 - „Meeting beenden“ erstellt die Zusammenfassungen je Kategorie aus der zweiten Iteration neu. Sie stehen auch im HTML- und JSON-Export

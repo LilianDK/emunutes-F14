@@ -67,7 +67,8 @@
   --orb-hot: 140, 212, 255;        /* Hellblau: Bahnen, Lichtpunkte, Kern (R, G, B) */
   --orb-mid: 186, 140, 255;        /* Lila: Bahnen, Lichtpunkte, Kern */
   --orb-deep: 112, 96, 240;        /* Blauviolett: großer Schein um den Orbit */
-  --orb-core: 252, 248, 255;       /* helle Mitte des Kerns */
+  --orb-core: 252, 248, 255;       /* Glanz und Lichtpunkte auf der Kugel */
+  --orb-dark: 66, 48, 158;         /* Schattenseite der Kugel */
   --orb-bg: radial-gradient(circle at 50% 42%, #33296f, #211a4d 70%);   /* Fläche hinter dem Orbit */
   --orb-text: #f5f2ff;
   --orb-muted: #c6bbf5;
