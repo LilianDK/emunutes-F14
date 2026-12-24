@@ -54,11 +54,14 @@ export function paintSky(canvas) {
   }
   // Von hinten nach vorne: Farben, Anzahl, Bereich von oben nach unten, Breite, Deckkraft
   for (const [tones, count, top, bottom, width, strength] of [
-    [[far, lilac, lilac], 6, 0.3, 0.95, 0.4, 0.45],
-    [[pink, lilac, lilac], 4, 0.2, 0.5, 0.2, 0.7],
-    [[pink, lilac, far], 5, 1, 1.1, 0.4, 0.85],
-    [[peach, pink, lilac], 4, 1.06, 1.16, 0.34, 0.95],
-    [[light, peach, pink], 2, 0.16, 0.34, 0.2, 0.9],
+    [[far, lilac, lilac], 9, 0.2, 0.5, 0.36, 0.5],
+    [[pink, lilac, lilac], 6, 0.2, 0.42, 0.25, 0.75],
+    [[light, peach, pink], 3, 0.16, 0.34, 0.22, 0.9],
+    [[far, lilac, lilac], 8, 0.6, 0.85, 0.36, 0.6],
+    [[pink, lilac, far], 6, 0.62, 0.84, 0.28, 0.75],
+    [[pink, lilac, far], 7, 0.92, 1.04, 0.4, 0.85],
+    [[peach, pink, lilac], 5, 1.02, 1.12, 0.34, 0.95],
+    [[light, peach, pink], 3, 1.08, 1.18, 0.3, 0.95],
   ]) {
     for (let i = 0; i < count; i++) {
       const x = ((i + 0.1 + 0.8 * random()) / count) * WIDTH, y = HEIGHT * (top + (bottom - top) * random());
