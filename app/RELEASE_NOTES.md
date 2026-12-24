@@ -11,7 +11,7 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 ## Versionen
 
 ### 0.2.1
-- Der Orbit ist jetzt eine Kugel aus Milchglas, in der Lila und Hellblau wie Tinte im Wasser verlaufen. Sie ist leicht durchsichtig, nicht ganz rund wie ein schwebender Wassertropfen und atmet ruhig wie beim Meditieren
+- Der Orbit ist jetzt eine klare, dünne Kugel, in der Flüssigkeit sanft schwappt und lila und hellblaue Tinte treibt. Sie ist nicht ganz rund und atmet ruhig wie beim Meditieren
 - Hinter der Aufnahme liegt ein dezentes Weltall mit zarten Nebeln und kleinen Sternen
 - Das Symbol im Browser-Tab zeigt dieselbe Kugel. Sie atmet, solange aufgenommen wird
 - Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage

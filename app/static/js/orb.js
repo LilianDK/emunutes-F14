@@ -1,4 +1,4 @@
-// Orbit während der Aufnahme: eine Kugel, in der Farben wie Tinte verlaufen und die ruhig atmet wie beim Meditieren.
+// Orbit während der Aufnahme: eine klare Kugel mit Flüssigkeit, in der Tinte treibt. Sie atmet ruhig wie beim Meditieren.
 // Mit der Stimme wird sie etwas größer und heller. Hier stehen Atem und Ablauf, die Zeichnung steht in orb-shader.js.
 import { FRAGMENT, VERTEX } from "./orb-shader.js";
 
@@ -70,7 +70,7 @@ export function createOrb(canvas, getLevel, isPaused) {
 
   function draw() {
     const breath = breathing(clock), { width, height } = canvas;
-    const size = 0.47 * Math.min(width * 0.62, height * 0.5) * (1 + 0.12 * breath + 0.05 * voice);
+    const size = 0.41 * Math.min(width * 0.62, height * 0.5) * (1 + 0.32 * breath + 0.05 * voice);
     if (painter) painter.draw({ center: [width / 2, height * 0.58], radius: size, breath, voice, dim, time: clock });
     else canvas.style.opacity = (0.55 + 0.35 * breath + 0.1 * voice) * dim;
   }
