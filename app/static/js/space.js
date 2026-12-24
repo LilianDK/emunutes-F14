@@ -1,53 +1,8 @@
-// Weltall hinter der Aufnahme: zarte Nebel und drei Ebenen Sterne. Alles wird einmal gezeichnet, danach bewegt nur noch
-// css/recorder.css die Ebenen. Die Farben stehen in css/theme.css.
+// Himmel hinter der Aufnahme: dezent gemalte Wolken (sky.js) und drei Ebenen Sterne. Alles wird einmal gezeichnet, danach
+// bewegt nur noch css/recorder.css die Ebenen. Farben und Stärke der Wolken stehen in css/theme.css.
+import { paintSky, randomizer } from "./sky.js";
 
-const NEBULA = [240, 150];                       // klein genügt, vergrößert wird es weich
 const STARS = [[900, 0.5, 0.5], [130, 0.75, 0.65], [26, 1.1, 0.75]];     // je Ebene: Anzahl bei 1440 × 900, Größe, Helligkeit
-
-/** Zufall mit festem Anfang, damit der Himmel immer gleich aussieht. */
-export function randomizer(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function clouds(random) {
-  const grid = Array.from({ length: 4096 }, random);
-  const at = (x, y) => grid[((y & 63) << 6) | (x & 63)];
-  const noise = (x, y) => {
-    const i = Math.floor(x), j = Math.floor(y);
-    let u = x - i, v = y - j;
-    u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
-    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
-  };
-  return (x, y) => 0.68 * noise(x, y) + 0.25 * noise(x * 2 + 9, y * 2 + 4) + 0.07 * noise(x * 4 + 3, y * 4 + 8);
-}
-
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-function drawNebula(canvas) {
-  const [w, h] = [canvas.width, canvas.height] = NEBULA;
-  const context = canvas.getContext("2d"), image = context.createImageData(w, h), cloud = clouds(randomizer(14));
-  const styles = getComputedStyle(document.documentElement);
-  const colors = [1, 2, 3].map((n) => styles.getPropertyValue(`--nebula-${n}`).split(",").map(Number));
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-    const u = x / 64, v = y / 64;
-    const bend = 1.0 * (cloud(u + 20, v + 5) - 0.5), lift = 1.0 * (cloud(u + 3, v + 31) - 0.5);
-    const amounts = [
-      0.24 * smooth(0.35, 0.95, cloud(u + bend, v + lift)),
-      0.20 * smooth(0.40, 0.95, cloud(u + 11 + lift, v + 17 + bend)),
-      0.10 * smooth(0.48, 0.92, cloud(u * 1.3 + 40 + bend, v * 1.3 + 23 - lift)),
-    ];
-    const rest = amounts.reduce((product, a) => product * (1 - a), 1);
-    const sum = amounts[0] + amounts[1] + amounts[2] || 1;
-    for (let c = 0; c < 3; c++) image.data[i + c] = amounts.reduce((total, a, n) => total + a * colors[n][c], 0) / sum;
-    image.data[i + 3] = 255 * (1 - rest);
-  }
-  context.putImageData(image, 0, 0);
-}
 
 function drawStars(canvas, [count, size, light], random) {
   const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -76,8 +31,8 @@ let resized = null;
 /** Zeichnet den Himmel beim ersten Aufruf; bei neuer Fenstergröße werden nur die Sterne neu gesetzt. */
 export function showSpace(box) {
   if (box.children.length) return;
-  const [nebula, ...layers] = Array.from({ length: 1 + STARS.length }, () => box.appendChild(document.createElement("canvas")));
-  drawNebula(nebula);
+  const [sky, ...layers] = Array.from({ length: 1 + STARS.length }, () => box.appendChild(document.createElement("canvas")));
+  paintSky(sky);
   const stars = () => { if (box.clientWidth) layers.forEach((canvas, n) => drawStars(canvas, STARS[n], randomizer(n + 1))); };
   new ResizeObserver(() => { clearTimeout(resized); resized = setTimeout(stars, 150); }).observe(box);
   stars();
