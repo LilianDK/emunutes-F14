@@ -1,6 +1,7 @@
-// Himmel hinter der Aufnahme: dezent gezeichnete Wolken (sky.js) und drei Ebenen Sterne. Alles wird einmal gezeichnet, danach
+// Himmel hinter der Aufnahme: dezent gemalte Wolken (sky.js) und drei Ebenen Sterne. Alles wird einmal gezeichnet, danach
 // bewegt nur noch css/recorder.css die Ebenen. Farben und Stärke der Wolken stehen in css/theme.css.
-import { paintSky, randomizer } from "./sky.js";
+import { randomizer } from "./brush.js";
+import { paintSky } from "./sky.js";
 
 const STARS = [[900, 0.5, 0.5], [130, 0.75, 0.65], [26, 1.1, 0.75]];     // je Ebene: Anzahl bei 1440 × 900, Größe, Helligkeit
 
