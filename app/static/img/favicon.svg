@@ -1,9 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Ensō vor dem Weltall. Während der Aufnahme lässt js/favicon.js die Gruppe "ring" atmen. -->
+  <!-- Kugel vor dem Weltall. Während der Aufnahme lässt js/favicon.js die Gruppe "ball" atmen. -->
   <defs>
-    <radialGradient id="space"><stop offset="0" stop-color="#41349a"/><stop offset="1" stop-color="#1b1546"/></radialGradient>
-    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#8fdcff"/><stop offset=".55" stop-color="#b48cff"/><stop offset="1" stop-color="#8f63f5"/></linearGradient>
+    <radialGradient id="space"><stop offset=".5" stop-color="#6a4fd0"/><stop offset="1" stop-color="#1b1546"/></radialGradient>
+    <radialGradient id="glass" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#dcebff"/><stop offset="1" stop-color="#a9b4f5"/></radialGradient>
+    <radialGradient id="shine" cx=".33" cy=".27" r=".3"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>
+    <clipPath id="round"><circle cx="32" cy="32" r="25"/></clipPath>
   </defs>
   <circle cx="32" cy="32" r="32" fill="url(#space)"/>
-  <g id="ring" transform="translate(32 32) scale(.97) translate(-32 -32)"><path fill="url(#ink)" stroke="url(#ink)" stroke-linejoin="round" d="M8.5 48.4L5.8 44.4L3.9 39.9L2.7 35.1L2.4 30.2L3.0 25.3L4.5 20.5L6.7 16.1L9.8 12.1L13.4 8.8L17.6 6.1L22.2 4.3L27.0 3.3L31.8 3.1L36.6 3.8L41.1 5.2L45.3 7.4L49.0 10.2L52.2 13.6L54.7 17.4L56.5 21.5L57.6 25.8L58.0 30.1L57.5 34.5L56.3 38.6L54.5 42.4L52.2 45.8L49.5 48.8L46.2 51.1L42.7 52.9L38.9 54.1L35.1 54.7L31.3 54.7L27.6 54.1L24.0 52.9L20.8 51.1L17.8 48.9L19.3 47.1L22.0 49.0L25.0 50.3L28.2 51.1L31.4 51.3L34.6 51.0L37.7 50.1L40.5 48.7L43.0 46.9L45.2 44.7L46.8 42.1L47.9 39.3L48.4 36.4L48.5 33.6L48.2 30.8L47.5 28.2L46.6 25.7L45.3 23.5L43.6 21.4L41.6 19.7L39.4 18.3L37.0 17.3L34.5 16.6L31.9 16.4L29.3 16.6L26.8 17.2L24.4 18.3L22.2 19.7L20.2 21.5L18.6 23.5L17.3 25.9L16.4 28.4L15.9 31.0L15.9 33.7L16.4 36.4L17.3 39.0L18.6 41.4Z"/></g>
+  <g id="ball">
+    <circle cx="32" cy="32" r="25" fill="url(#glass)"/>
+    <g clip-path="url(#round)"><g filter="url(#soft)">
+      <path fill="#5fb8ff" d="M28 14c10-6 22 0 27 9s1 16-6 15-8-8-15-10-14-8-6-14z"/>
+      <path fill="#8f55f5" d="M4 34c6-6 12 0 18 5s14 2 20 6 12-2 16 2-8 18-24 18S-2 42 4 34z"/>
+    </g></g>
+    <circle cx="32" cy="32" r="25" fill="url(#shine)"/>
+  </g>
 </svg>

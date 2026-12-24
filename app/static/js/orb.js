@@ -1,11 +1,9 @@
-// Orbit während der Aufnahme: ein Ensō, der Zen-Kreis aus einem Pinselstrich. Er zeichnet sich beim Start einmal und atmet dann
-// ruhig wie beim Meditieren. Mit der Stimme wird er etwas größer und heller. Hier stehen Atem und Ablauf, die Zeichnung steht
-// in orb-shader.js.
+// Orbit während der Aufnahme: eine Kugel, in der Farben wie Tinte verlaufen und die ruhig atmet wie beim Meditieren.
+// Mit der Stimme wird sie etwas größer und heller. Hier stehen Atem und Ablauf, die Zeichnung steht in orb-shader.js.
 import { FRAGMENT, VERTEX } from "./orb-shader.js";
 
 const FPS = 30, FEWER = 12;                      // Bilder je Sekunde; weniger auf langsamen Geräten
 const IN = 4, HOLD = 1, OUT = 6, REST = 1;      // Atemzug in Sekunden: ein, halten, aus, Pause
-const DRAWING = 3.5;                            // Sekunden, in denen sich der Strich beim Start zeichnet
 const SLOW = 1 / 18;                            // Sekunden je Bild: darüber wird gröber gezeichnet
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -45,7 +43,7 @@ function prepare(canvas) {
   const at = (name) => gl.getUniformLocation(program, name);
   for (const [name, variable] of [["hot", "--orb-hot"], ["mid", "--orb-mid"], ["inkBlue", "--ink-blue"], ["inkViolet", "--ink-violet"],
     ["inkDeep", "--ink-deep"]]) gl.uniform3fv(at(name), color(variable));
-  const places = Object.fromEntries(["center", "radius", "breath", "stroke", "voice", "dim", "time"].map((name) => [name, at(name)]));
+  const places = Object.fromEntries(["center", "radius", "breath", "voice", "dim", "time"].map((name) => [name, at(name)]));
   return {
     draw(values) {
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -60,8 +58,7 @@ function prepare(canvas) {
 
 export function createOrb(canvas, getLevel, isPaused) {
   const painter = prepare(canvas);
-  canvas.classList.toggle("plain", !painter);      // Ersatz ohne Grafikkarte: weicher Ring aus recorder.css
-  let stroke = reducedMotion.matches ? 1 : 0;
+  canvas.classList.toggle("plain", !painter);      // Ersatz ohne Grafikkarte: weicher Verlauf aus recorder.css
   let voice = 0, clock = 0, last = 0, frame = 0, dim = 1, sharpness = 1, pace = 0, fps = FPS;
 
   function resize() {
@@ -73,8 +70,8 @@ export function createOrb(canvas, getLevel, isPaused) {
 
   function draw() {
     const breath = breathing(clock), { width, height } = canvas;
-    const size = 0.5 * Math.min(width * 0.62, height * 0.5) * (1 + 0.12 * breath + 0.05 * voice);
-    if (painter) painter.draw({ center: [width / 2, height * 0.58], radius: size, breath, stroke, voice, dim, time: clock });
+    const size = 0.47 * Math.min(width * 0.62, height * 0.5) * (1 + 0.12 * breath + 0.05 * voice);
+    if (painter) painter.draw({ center: [width / 2, height * 0.58], radius: size, breath, voice, dim, time: clock });
     else canvas.style.opacity = (0.55 + 0.35 * breath + 0.1 * voice) * dim;
   }
 
@@ -82,7 +79,7 @@ export function createOrb(canvas, getLevel, isPaused) {
   function adapt(dt) {
     pace = pace ? pace * 0.95 + dt * 0.05 : 1 / FPS;
     if (pace < SLOW || fps === FEWER) return;
-    if (sharpness < 0.7) fps = FEWER;              // gröber würden die Borstenspuren zerfallen
+    if (sharpness < 0.7) fps = FEWER;              // noch gröber sähe die Kugel pixelig aus
     else sharpness *= 0.8;
     pace = 0;
     resize();
@@ -98,7 +95,6 @@ export function createOrb(canvas, getLevel, isPaused) {
     const level = getLevel();
     voice += (level - voice) * (level > voice ? 0.08 : 0.03);        // die Stimme schwingt nur sanft mit
     if (!paused) clock += dt;
-    stroke = ease(Math.min(1, clock / DRAWING));
     draw();
     adapt(dt);
   }
