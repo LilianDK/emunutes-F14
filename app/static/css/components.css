@@ -84,6 +84,11 @@ tbody tr:last-child td { border-bottom: 0; }
 #meeting-rows tr { cursor: pointer; }
 #meeting-rows tr:hover { background: var(--surface-2); }
 #meeting-rows tr.selected { background: var(--input); box-shadow: inset var(--accent-bar) 0 0 var(--primary); }
+.row-delete { width: 1%; text-align: right; }
+.row-delete button { padding: 4px 7px; }
+#meeting-rows .row-confirm, #meeting-rows .row-confirm:hover { cursor: default; background: var(--surface-2); }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.confirm > span { flex: 1 1 260px; }
 #meeting-rows td:nth-child(2), #meeting-rows td:nth-child(3) { white-space: nowrap; }
 .row-open { padding: 0; background: none; border: 0; color: inherit; font-weight: var(--weight-bold); text-align: left; }
 .sub { display: block; font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
