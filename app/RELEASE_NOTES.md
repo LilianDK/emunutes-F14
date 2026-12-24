@@ -11,7 +11,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 ## Versionen
 
 ### 0.2.1
-- Der Orbit ist jetzt eine 3D-Kugel aus Milchglas, in der Lila und Hellblau ineinanderfließen. Sie schlägt wie ein Herz: Doppelschlag, dann Pause
+- Der Orbit ist jetzt ein Ensō, der Zen-Kreis aus einem einzigen Pinselstrich, in lila und hellblauer Tinte. Er zeichnet sich beim Start und atmet dann ruhig wie beim Meditieren
+- Hinter der Aufnahme liegt ein Weltall mit weichen Nebeln und funkelnden Sternen
+- Das Symbol im Browser-Tab zeigt denselben Kreis. Es atmet, solange aufgenommen wird
 - Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage
 - Behoben: Nach „Neu auswerten“ schloss sich die Ansicht rechts
 

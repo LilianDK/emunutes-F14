@@ -64,13 +64,15 @@
   --pattern-size: 320px 340px; /* Größe einer Kachel des Hintergrundmusters */
 
   /* Orbit während der Aufnahme (hell und dunkel gleich) */
-  --orb-hot: 140, 212, 255;        /* Hellblau im Glas (R, G, B) */
-  --orb-mid: 186, 140, 255;        /* Lila im Glas */
-  --orb-deep: 112, 96, 240;        /* Blauviolett: Schattenseite und Schein */
-  --orb-core: 252, 250, 255;       /* Leuchten von innen, Glanz und Rand */
-  --orb-milk: 214, 206, 252;       /* Grundton des Milchglases */
-  --orb-dark: 78, 60, 184;         /* dunkelste Stelle der Kugel */
-  --orb-bg: radial-gradient(circle at 50% 42%, #33296f, #211a4d 70%);   /* Fläche hinter dem Orbit */
+  --orb-hot: 140, 212, 255;        /* Hellblau: Schein und Bedienelemente (R, G, B) */
+  --orb-mid: 186, 140, 255;        /* Lila: Schein und Linien */
+  --ink-blue: 107, 189, 255;       /* Tinte des Ensō: Hellblau */
+  --ink-violet: 153, 97, 250;      /* Tinte: Lila */
+  --ink-deep: 92, 61, 209;         /* Tinte: dichteste Stellen */
+  --orb-bg: #1b1546;               /* Weltall: Grundton */
+  --nebula-1: 96, 74, 190;         /* Nebel: Lila */
+  --nebula-2: 62, 104, 200;        /* Nebel: Blau */
+  --nebula-3: 214, 120, 190;       /* Nebel: etwas Rosa */
   --orb-text: #f5f2ff;
   --orb-muted: #c6bbf5;
   --rec: #e5484d;                 /* Aufnahmepunkt */

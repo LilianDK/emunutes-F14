@@ -1,5 +1,5 @@
-/* Laufende Aufnahme: Orbit im Hintergrund, darüber der durchsichtige Mitschnitt, unten Pegel und Knöpfe.
-   Farben kommen aus theme.css, die Zeichnung aus js/orb.js. */
+/* Laufende Aufnahme: Weltall und Ensō im Hintergrund, darüber der durchsichtige Mitschnitt, unten Pegel und Knöpfe.
+   Farben kommen aus theme.css, die Zeichnungen aus js/orb.js und js/space.js. */
 body.recording { overflow: hidden; }
 .recorder {
   position: fixed; inset: 0; z-index: 50;
@@ -12,7 +12,21 @@ body.recording { overflow: hidden; }
 }
 @keyframes recorder-in { from { opacity: 0; } }
 .orb { position: absolute; inset: 0; width: 100%; height: 100%; }
-.recorder > :not(.orb) { position: relative; }
+.orb.plain { background: radial-gradient(circle at 50% 42%, transparent 15%, rgb(var(--ink-blue)) 17%, rgb(var(--ink-violet)) 21%, transparent 24%); }
+
+/* Weltall: Nebel und drei Sternebenen, die verschieden schnell treiben. Nur Verschieben und Deckkraft, das kostet kaum Rechenzeit. */
+.space { position: absolute; inset: 0; overflow: hidden; }
+.space canvas { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; animation: drift 160s ease-in-out infinite alternate; }
+.space canvas:nth-child(2) { animation-duration: 130s; }
+.space canvas:nth-child(3) { --far: 1.8; animation: drift 110s ease-in-out infinite alternate, twinkle 7s ease-in-out infinite alternate; }
+.space canvas:nth-child(4) { --far: 2.8; animation: drift 90s ease-in-out infinite alternate, twinkle 5s ease-in-out -3s infinite alternate; }
+.recorder.paused .space canvas { animation-play-state: paused; }
+@keyframes drift {
+  from { transform: translate(calc(var(--far, 1) * -1%), calc(var(--far, 1) * -0.6%)); }
+  to { transform: translate(calc(var(--far, 1) * 1%), calc(var(--far, 1) * 0.6%)) scale(calc(1 + var(--far, 1) * 0.02)); }
+}
+@keyframes twinkle { from { opacity: 1; } to { opacity: 0.35; } }
+.recorder > :not(.orb, .space) { position: relative; }
 
 .recorder-top { text-align: center; text-shadow: 0 0 12px var(--orb-shade), 0 0 4px var(--orb-shade); }
 .recorder-state { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.1rem; font-weight: var(--weight-bold); }
@@ -54,7 +68,7 @@ body.recording { overflow: hidden; }
 .recorder-panel { text-align: center; text-shadow: 0 0 8px var(--orb-shade); }
 .recorder-signal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font-size: var(--text-md); }
 .meter { width: 150px; height: 8px; border-radius: 4px; background: rgba(var(--orb-mid), 0.18); overflow: hidden; }
-.meter i { display: block; width: 0; height: 100%; border-radius: 4px; background: linear-gradient(90deg, rgb(var(--orb-deep)), rgb(var(--orb-hot))); }
+.meter i { display: block; width: 0; height: 100%; border-radius: 4px; background: linear-gradient(90deg, rgb(var(--orb-mid)), rgb(var(--orb-hot))); }
 #recorder-quality[data-quality="gut"] { color: #7fdc9f; }
 #recorder-quality[data-quality="schwach"] { color: #ff9a8f; }
 .recorder-note { min-height: 1.5em; margin: var(--space-1) 0 var(--space-2); font-size: var(--text-md); }
@@ -82,5 +96,5 @@ body.recording { overflow: hidden; }
   .log-side + .log-side { border-left: 0; border-top: 1px solid rgba(var(--orb-mid), 0.22); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .recorder, .rec-dot.live { animation: none; }
+  .recorder, .rec-dot.live, .space canvas, .space canvas:nth-child(n) { animation: none; }
 }
