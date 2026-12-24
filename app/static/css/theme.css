@@ -64,11 +64,9 @@
   --pattern-size: 320px 340px; /* Größe einer Kachel des Hintergrundmusters */
 
   /* Orbit während der Aufnahme (hell und dunkel gleich) */
-  --orb-hot: 140, 212, 255;        /* Hellblau: Schein und Bedienelemente (R, G, B) */
-  --orb-mid: 186, 140, 255;        /* Lila: Schein und Linien */
-  --ink-blue: 107, 189, 255;       /* Tinte in der Kugel: Hellblau */
-  --ink-violet: 153, 97, 250;      /* Tinte: Lila */
-  --ink-deep: 92, 61, 209;         /* Tinte: dichteste Stellen */
+  --orb-hot: 140, 212, 255;        /* Hellblau: Bedienelemente (R, G, B) */
+  --orb-mid: 186, 140, 255;        /* Lila: Linien */
+  --orb-color: 176, 140, 255;      /* Farbe der atmenden Formen */
   --orb-bg: #1b1546;               /* Weltall: Grundton */
   --nebula-1: 96, 74, 190;         /* Nebel: Lila */
   --nebula-2: 62, 104, 200;        /* Nebel: Blau */

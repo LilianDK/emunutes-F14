@@ -1,115 +1,98 @@
-// Orbit während der Aufnahme: eine klare Kugel mit Flüssigkeit, in der Tinte treibt. Sie atmet ruhig wie beim Meditieren.
-// Mit der Stimme wird sie etwas größer und heller. Hier stehen Atem und Ablauf, die Zeichnung steht in orb-shader.js.
-import { FRAGMENT, VERTEX } from "./orb-shader.js";
+// Orbit während der Aufnahme: mehrere verschieden große, durchsichtige Formen in einer Farbe liegen übereinander und atmen
+// ruhig wie beim Meditieren. Mit der Stimme werden sie etwas größer. Die Farbe steht in css/theme.css (--orb-color).
 
-const FPS = 30, FEWER = 12;                      // Bilder je Sekunde; weniger auf langsamen Geräten
+const FPS = 30;
 const IN = 4, HOLD = 1, OUT = 6, REST = 1;      // Atemzug in Sekunden: ein, halten, aus, Pause
-const SLOW = 1 / 18;                            // Sekunden je Bild: darüber wird gröber gezeichnet
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const DELAY = 0.45;                             // so viele Sekunden später atmet jeweils die nächstgrößere Form
+const POINTS = 72;                              // Stützstellen je Umriss
 
-const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).split(",").map((v) => parseFloat(v) / 255);
+// Von außen nach innen: Größe, Abstand von der Mitte, Richtung, wie unrund
+const SHAPES = [
+  { size: 1.00, away: 0.05, angle: 0.4, uneven: 0.050 },
+  { size: 0.84, away: 0.16, angle: 2.5, uneven: 0.060 },
+  { size: 0.68, away: 0.24, angle: 4.9, uneven: 0.065 },
+  { size: 0.50, away: 0.28, angle: 1.2, uneven: 0.070 },
+  { size: 0.34, away: 0.20, angle: 3.6, uneven: 0.075 },
+];
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
 /** 0 = ausgeatmet, 1 = eingeatmet; Übergänge ohne Kanten. */
 export function breathing(seconds) {
-  const t = seconds % (IN + HOLD + OUT + REST);
+  const t = Math.max(0, seconds) % (IN + HOLD + OUT + REST);
   if (t < IN) return ease(t / IN);
   if (t < IN + HOLD) return 1;
   if (t < IN + HOLD + OUT) return 1 - ease((t - IN - HOLD) / OUT);
   return 0;
 }
 
-/** Bereitet die Zeichnung auf der Grafikkarte vor; null, wenn der Browser das nicht kann. */
-function prepare(canvas) {
-  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
-  if (!gl || gl.isContextLost()) return null;
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
-  gl.bindAttribLocation(program, 0, "a");
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-  const buffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);   // ein Dreieck deckt alles ab
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const at = (name) => gl.getUniformLocation(program, name);
-  for (const [name, variable] of [["hot", "--orb-hot"], ["mid", "--orb-mid"], ["inkBlue", "--ink-blue"], ["inkViolet", "--ink-violet"],
-    ["inkDeep", "--ink-deep"]]) gl.uniform3fv(at(name), color(variable));
-  const places = Object.fromEntries(["center", "radius", "breath", "voice", "dim", "time"].map((name) => [name, at(name)]));
-  return {
-    draw(values) {
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      for (const [name, value] of Object.entries(values)) {
-        if (Array.isArray(value)) gl.uniform2fv(places[name], value); else gl.uniform1f(places[name], value);
-      }
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    },
-    free() { gl.deleteBuffer(buffer); gl.deleteProgram(program); },
-  };
-}
-
 export function createOrb(canvas, getLevel, isPaused) {
-  const painter = prepare(canvas);
-  canvas.classList.toggle("plain", !painter);      // Ersatz ohne Grafikkarte: weicher Verlauf aus recorder.css
-  let voice = 0, clock = 0, last = 0, frame = 0, dim = 1, sharpness = 1, pace = 0, fps = FPS;
+  const context = canvas.getContext("2d");
+  const color = getComputedStyle(document.documentElement).getPropertyValue("--orb-color").trim();
+  let voice = 0, clock = 0, last = 0, frame = 0, dim = 1;
 
   function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, 1.5) * sharpness;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
     draw();
   }
 
-  function draw() {
-    const breath = breathing(clock), { width, height } = canvas;
-    const size = 0.41 * Math.min(width * 0.62, height * 0.5) * (1 + 0.32 * breath + 0.05 * voice);
-    if (painter) painter.draw({ center: [width / 2, height * 0.58], radius: size, breath, voice, dim, time: clock });
-    else canvas.style.opacity = (0.55 + 0.35 * breath + 0.1 * voice) * dim;
+  function outline(x, y, radius, uneven, seed) {
+    context.beginPath();
+    for (let i = 0; i < POINTS; i++) {
+      const a = (i / POINTS) * 2 * Math.PI;
+      const bump = 0.55 * Math.sin(2 * a + clock * 0.17 + seed * 2.1) + 0.32 * Math.sin(3 * a - clock * 0.13 + seed * 3.7)
+        + 0.13 * Math.sin(5 * a + clock * 0.11 + seed);
+      const r = radius * (1 + uneven * bump);
+      context.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    context.closePath();
   }
 
-  /** Auf langsamen Geräten erst gröber, dann seltener zeichnen, damit die Aufnahme Vorrang behält. */
-  function adapt(dt) {
-    pace = pace ? pace * 0.95 + dt * 0.05 : 1 / FPS;
-    if (pace < SLOW || fps === FEWER) return;
-    if (sharpness < 0.7) fps = FEWER;              // noch gröber sähe die Kugel pixelig aus
-    else sharpness *= 0.8;
-    pace = 0;
-    resize();
+  function draw() {
+    const { width, height } = canvas, unit = 0.53 * Math.min(width * 0.62, height * 0.5);
+    context.clearRect(0, 0, width, height);
+    SHAPES.forEach(({ size, away, angle, uneven }, n) => {
+      const breath = breathing(clock - (SHAPES.length - 1 - n) * DELAY);
+      const radius = unit * size * (0.70 + 0.27 * breath + 0.05 * voice);
+      const turn = angle + clock * 0.05 * (n % 2 ? -1 : 1);
+      const x = width / 2 + Math.cos(turn) * away * unit * (0.6 + 0.6 * breath);
+      const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
+      const fill = context.createRadialGradient(x, y, 0, x, y, radius * (1 + uneven));      // zum Rand hin etwas dichter
+      fill.addColorStop(0, `rgba(${color}, ${0.13 * dim})`);
+      fill.addColorStop(1, `rgba(${color}, ${0.32 * dim})`);
+      outline(x, y, radius, uneven, n + 1);
+      context.fillStyle = fill;
+      context.fill();
+    });
   }
 
   function step(now) {
     frame = requestAnimationFrame(step);
-    if (now - last < 1000 / fps - 2) return;
+    if (now - last < 1000 / FPS - 2) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const paused = isPaused();
-    dim += ((paused ? 0.4 : 1) - dim) * 0.1;
+    dim += ((paused ? 0.45 : 1) - dim) * 0.1;
     const level = getLevel();
     voice += (level - voice) * (level > voice ? 0.08 : 0.03);        // die Stimme schwingt nur sanft mit
     if (!paused) clock += dt;
     draw();
-    adapt(dt);
   }
 
-  /** Ohne Bewegung (Einstellung im Betriebssystem): stilles Bild, nur die Helligkeit folgt langsam der Stimme. */
+  /** Ohne Bewegung (Einstellung im Betriebssystem): stilles Bild, das nur bei Pause blasser wird. */
   function stepStill() {
-    dim = isPaused() ? 0.4 : 1;
-    voice += (getLevel() - voice) * 0.3;
+    dim = isPaused() ? 0.45 : 1;
     draw();
   }
 
+  if (reducedMotion.matches) clock = IN;
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
   const still = reducedMotion.matches ? setInterval(stepStill, 1000) : null;
   if (!still) frame = requestAnimationFrame(step);
-  return { stop() { cancelAnimationFrame(frame); clearInterval(still); observer.disconnect(); painter?.free(); } };
+  return { stop() { cancelAnimationFrame(frame); clearInterval(still); observer.disconnect(); } };
 }

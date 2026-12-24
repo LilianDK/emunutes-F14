@@ -1,4 +1,4 @@
-/* Laufende Aufnahme: Weltall und Kugel im Hintergrund, darüber der durchsichtige Mitschnitt, unten Pegel und Knöpfe.
+/* Laufende Aufnahme: Weltall und atmende Formen im Hintergrund, darüber der durchsichtige Mitschnitt, unten Pegel und Knöpfe.
    Farben kommen aus theme.css, die Zeichnungen aus js/orb.js und js/space.js. */
 body.recording { overflow: hidden; }
 .recorder {
@@ -12,7 +12,6 @@ body.recording { overflow: hidden; }
 }
 @keyframes recorder-in { from { opacity: 0; } }
 .orb { position: absolute; inset: 0; width: 100%; height: 100%; }
-.orb.plain { background: radial-gradient(circle at 50% 42%, #f3f0ff, rgb(var(--ink-blue)) 12%, rgb(var(--ink-violet)) 22%, transparent 24%); }
 
 /* Weltall: Nebel und drei Sternebenen, die verschieden schnell treiben. Nur Verschieben und Deckkraft, das kostet kaum Rechenzeit. */
 .space { position: absolute; inset: 0; overflow: hidden; }

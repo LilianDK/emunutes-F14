@@ -11,9 +11,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 ## Versionen
 
 ### 0.2.1
-- Der Orbit ist jetzt eine klare, dünne Kugel, in der Flüssigkeit sanft schwappt und lila und hellblaue Tinte treibt. Sie ist nicht ganz rund und atmet ruhig wie beim Meditieren
+- Der Orbit besteht jetzt aus mehreren verschieden großen, durchsichtigen Formen in einer Farbe. Sie liegen übereinander und atmen ruhig wie beim Meditieren
 - Hinter der Aufnahme liegt ein dezentes Weltall mit zarten Nebeln und kleinen Sternen
-- Das Symbol im Browser-Tab zeigt dieselbe Kugel. Sie atmet, solange aufgenommen wird
+- Das Symbol im Browser-Tab zeigt dieselben Formen. Sie atmen, solange aufgenommen wird
 - Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage
 - Behoben: Nach „Neu auswerten“ schloss sich die Ansicht rechts
 

@@ -28,7 +28,7 @@ anderen Rechner aus nutzt, braucht also HTTPS davor.
 ## Bedienung
 
 1. **Kodierprofil wählen**: „Besprechung“, „Auditgespräch“ oder ein eigenes.
-2. **Aufnahme starten** oder eine Datei hochladen. Während der Aufnahme atmet die Kugel. Darüber läuft der Mitschnitt hoch:
+2. **Aufnahme starten** oder eine Datei hochladen. Während der Aufnahme atmen mehrere durchsichtige Formen. Darüber läuft der Mitschnitt hoch:
    links die Rohfassung, in der Mitte die Kodierung der ersten Iteration, rechts je Kategorie eine Zusammenfassung, die sich
    laufend aktualisiert. „Erkennung“ zeigt, wie sicher Whisper zuletzt war.
    „Verkleinern“ macht die übrige App während der Aufnahme bedienbar.
@@ -220,8 +220,7 @@ Lokal prüfen: `helm lint charts/emunutesf14 -f charts/emunutesf14/values-prod.y
 ## Aussehen anpassen
 
 Farben, Schriften und Abstände stehen in `app/static/css/theme.css`, die Farben der Aufnahme-Ansicht dort unter `--orb-…` und `--nebula-…`.
-Den Atem der Kugel regelt der Anfang von `app/static/js/orb.js`, ihre Zeichnung steht in `app/static/js/orb-shader.js`. Die Farben
-der Tinte heißen `--ink-…`.
+Farbe der atmenden Formen: `--orb-color`. Größen und Atem stehen am Anfang von `app/static/js/orb.js`.
 
 ## Versionsnummer, Release Notes und SBOM
 
