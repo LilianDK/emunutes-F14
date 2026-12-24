@@ -2,6 +2,8 @@
 // atmen sie ruhig wie beim Meditieren, wabern und drehen sich langsam. Spricht jemand, pulsieren sie direkt mit der Lautstärke.
 // Farben: css/theme.css, --orb-1 bis --orb-3.
 
+import { paintOver, randomizer } from "./brush.js";
+
 const FPS = 30;
 const IN = 4, HOLD = 1, OUT = 6, REST = 1;      // Atemzug in Sekunden: ein, halten, aus, Pause
 const DELAY = 0.30;                             // so viele Sekunden später atmet jeweils die nächstgrößere Form
@@ -12,13 +14,15 @@ const QUIET = 0.03;                             // Pegel darunter gilt als Still
 const TURN = 26;                                // Sekunden für eine ganze Drehung des Gebildes
 const POINTS = 96;                              // Stützstellen je Umriss
 
-// Farbe, Größe, Abstand von der Mitte, Richtung
+// Farbe, Größe, Abstand von der Mitte, Richtung, Deckkraft
 const SHAPES = [
-  { color: "--orb-1", size: 1.00, away: 0.075, angle: 2.8 },
-  { color: "--orb-3", size: 0.97, away: 0.080, angle: 4.9 },
-  { color: "--orb-2", size: 0.93, away: 0.080, angle: 0.7 },
+  { color: "--orb-1", size: 1.00, away: 0.075, angle: 2.8, solid: 0.34 },
+  { color: "--orb-3", size: 0.97, away: 0.080, angle: 4.9, solid: 0.34 },
+  { color: "--orb-2", size: 0.93, away: 0.080, angle: 0.7, solid: 0.34 },
 ];
 
+const REACH = 1.5;                              // so weit über den Radius hinaus ist jede Schicht bemalt, Platz zum Wabern
+const painted = [];                             // gemalte Schichten, nur einmal erzeugt
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
@@ -49,14 +53,27 @@ function createPulse() {
   };
 }
 
+/** Körper einer Schicht, mit Pinselstrichen gemalt: Licht von oben links, unten rechts im Schatten. */
+function paintBody([light, base, shade], n) {
+  const draft = document.createElement("canvas"), canvas = document.createElement("canvas");
+  draft.width = draft.height = 360;
+  canvas.width = canvas.height = 720;
+  const context = draft.getContext("2d", { willReadFrequently: true }), r = 180 / REACH;
+  const body = context.createRadialGradient(180 - r * 0.42, 180 - r * 0.48, r * 0.03, 180 - r * 0.12, 180 - r * 0.14, r * 1.25);
+  [[0, light], [0.12, light], [0.5, base], [0.75, base], [1, shade]].forEach(([at, tone]) => body.addColorStop(at, `rgb(${tone})`));
+  context.fillStyle = body;
+  context.fillRect(0, 0, 360, 360);
+  paintOver(canvas, draft, randomizer(30 + n));
+  return canvas;
+}
+
 export function createOrb(canvas, getLevel, isPaused) {
   const context = canvas.getContext("2d");
   const theme = getComputedStyle(document.documentElement);
   // Je Form drei Töne: beschienen, eigentliche Farbe, im Schatten
-  const tones = SHAPES.map((shape) => {
-    const base = theme.getPropertyValue(shape.color).split(",").map(Number);
-    return [base.map((v) => v + (255 - v) * 0.32), base, base.map((v) => v * 0.52)];
-  });
+  const tones = SHAPES.map(({ color }) =>
+    [`${color}-light`, color, `${color}-shade`].map((name) => theme.getPropertyValue(name).split(",").map(Number)));
+  const bodies = tones.map((tone, n) => painted[n] ||= paintBody(tone, n));
   const paint = ([red, green, blue], alpha) => `rgba(${red}, ${green}, ${blue}, ${alpha * dim})`;
   const pulse = createPulse();
   let clock = 0, last = 0, frame = 0, dim = 1;
@@ -74,16 +91,31 @@ export function createOrb(canvas, getLevel, isPaused) {
     const two = 0.60 + 0.25 * Math.sin(t * 0.43 + 1.9);
     const three = 0.42 + 0.22 * Math.sin(t * 0.57 + 4.1);
     const four = 0.12 + 0.08 * Math.sin(t * 0.71 + 2.7);
-    context.beginPath();
+    const path = new Path2D();
     for (let i = 0; i < POINTS; i++) {
       const a = (i / POINTS) * 2 * Math.PI;
       const bump = two * Math.sin(2 * a + t * 0.80 + 2.1) + three * Math.sin(3 * a - t * 1.05 + 3.7)
         + four * Math.sin(4 * a + t * 0.90 + 1);
       const wave = Math.sin(5 * a - t * 3.1) * (0.6 + 0.4 * Math.sin(a + t * 1.3));       // kleine Wellen, nur beim Sprechen
       const r = radius * (1 + wobble * bump + ripple * wave);
-      context.lineTo(x + Math.cos(a + spin) * r, y + Math.sin(a + spin) * r);
+      path.lineTo(x + Math.cos(a + spin) * r, y + Math.sin(a + spin) * r);
     }
-    context.closePath();
+    path.closePath();
+    return path;
+  }
+
+  /** Weicher Schatten auf die Formen dahinter. Die Form selbst liegt außerhalb des Bildes, sichtbar ist nur ihr Schatten. */
+  function shadow(form, unit) {
+    const aside = 2 * canvas.width;
+    context.save();
+    context.translate(-aside, 0);
+    context.fillStyle = "#000";
+    context.shadowColor = `rgba(12, 6, 44, ${0.09 * dim})`;
+    context.shadowBlur = unit * 0.16;
+    context.shadowOffsetX = aside + unit * 0.035;
+    context.shadowOffsetY = unit * 0.06;
+    context.fill(form);
+    context.restore();
   }
 
   function draw() {
@@ -99,20 +131,13 @@ export function createOrb(canvas, getLevel, isPaused) {
       const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
       const [light, base, shade] = tones[n];
 
-      // Körper: Licht von oben links, unten rechts im Schatten
-      const body = context.createRadialGradient(x - radius * 0.42, y - radius * 0.48, radius * 0.05, x - radius * 0.12, y - radius * 0.14, radius * 1.22);
-      body.addColorStop(0, paint(light, 0.42));
-      body.addColorStop(0.5, paint(base, 0.32));
-      body.addColorStop(0.8, paint(base, 0.36));
-      body.addColorStop(1, paint(shade, 0.48));
-      outline(x, y, radius, WOBBLE * (1 + 0.5 * voice), 0.05 * voice, clock - n * LAG, spin);
-      context.fillStyle = body;
-      context.shadowColor = `rgba(12, 6, 44, ${0.5 * dim})`;           // weicher Schatten auf die Formen dahinter
-      context.shadowBlur = unit * 0.16;
-      context.shadowOffsetX = unit * 0.035;
-      context.shadowOffsetY = unit * 0.06;
-      context.fill();
-      context.shadowColor = "transparent";
+      const form = outline(x, y, radius, WOBBLE * (1 + 0.5 * voice), 0.05 * voice, clock - n * LAG, spin);
+      shadow(form, unit);
+      context.save();
+      context.clip(form);
+      context.globalAlpha = SHAPES[n].solid * dim;
+      context.drawImage(bodies[n], x - REACH * radius, y - REACH * radius, 2 * REACH * radius, 2 * REACH * radius);
+      context.restore();
 
       // Zarter heller Rand auf der Lichtseite
       const rim = context.createLinearGradient(x - radius * 0.7, y - radius * 0.75, x + radius * 0.5, y + radius * 0.55);
@@ -121,7 +146,7 @@ export function createOrb(canvas, getLevel, isPaused) {
       rim.addColorStop(1, paint(light, 0));
       context.strokeStyle = rim;
       context.lineWidth = Math.max(1, unit * 0.007);
-      context.stroke();
+      context.stroke(form);
     });
   }
 

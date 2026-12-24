@@ -224,8 +224,8 @@ Lokal prüfen: `helm lint charts/emunutesf14 -f charts/emunutesf14/values-prod.y
 
 ## Aussehen anpassen
 
-Farben, Schriften und Abstände stehen in `app/static/css/theme.css`, die Farben der Aufnahme-Ansicht dort unter `--orb-…` und `--nebula-…`.
-Die drei atmenden Formen haben die Farben `--orb-1` bis `--orb-3`. Größen, Drehung und Atem stehen am Anfang von `app/static/js/orb.js`.
+Farben, Schriften und Abstände stehen in `app/static/css/theme.css`, die Farben der Aufnahme-Ansicht dort unter `--orb-…` und `--sky-…`.
+Die drei atmenden Formen haben die Farben `--orb-1` bis `--orb-3`, jeweils mit `-light` und `-shade`. Größen, Drehung und Atem stehen am Anfang von `app/static/js/orb.js`.
 
 ## Versionsnummer, Release Notes und SBOM
 
