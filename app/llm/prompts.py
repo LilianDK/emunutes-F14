@@ -1,12 +1,13 @@
 """Was an das LLM geht. Ablauf nach Mayring:
 
-  1. Kodierung   laufend während der Aufnahme: Textstelle -> Kategorie, Paraphrase, Generalisierung
-  2. Kodierung   nach dem Meeting als Batch: die erste am ganzen Material prüfen, berichtigen, ergänzen
-  Je Kategorie   nach jeder Kodierung: kurze Zusammenfassung, während der Aufnahme fortgeschrieben
+  1. Kodierung   laufend während der Aufnahme, induktiv: Textstelle -> Paraphrase -> Thema. Die Themen entstehen aus dem
+                 Gespräch, jedes hat eine kurze Zusammenfassung, ähnliche werden zusammengelegt
+  2. Kodierung   nach dem Meeting als Batch: das ganze Material nach dem Kategoriensystem des Profils
+  Je Kategorie   nach der zweiten Kodierung: kurze Zusammenfassung
   Reduktion      über die zweite Kodierung: Gleiches bündeln, Themen induktiv bilden
 
 Jede Aussage im Protokoll verweist auf die Nummern der Kodierungen und damit auf die Textstelle.
-Das Kategoriensystem kommt aus der Oberfläche (categories.py), die Antwortschemata richten sich danach.
+Das Kategoriensystem der zweiten Kodierung kommt aus der Oberfläche (categories.py), die Antwortschemata richten sich danach.
 """
 from categories import QUESTION, as_text
 
@@ -38,7 +39,35 @@ def _list(**properties) -> dict:
 _ONLY_JSON = "VERBINDLICHES ANTWORTFORMAT: Antworte nur mit einem JSON-Objekt, ohne Erklärung und ohne Markdown:\n"
 
 
+MANY_THEMES = 8   # ab hier wird das LLM ausdrücklich zum Zusammenlegen aufgefordert
+
+
 # ---------- Antwortformate: (Schema, Beschreibung) ----------
+def theme_format() -> tuple[dict, str]:
+    schema = _object(
+        kodierungen=_list(zeit=_TEXT, zitat=_TEXT, paraphrase=_TEXT, thema=_TEXT),
+        zusammenfassungen=_list(thema=_TEXT, text=_TEXT),
+        zusammenlegen=_list(themen={"type": "array", "items": _TEXT}, name=_TEXT, text=_TEXT))
+    rule = f"""AUFGABE: Bilde Themen induktiv aus dem Gespräch (induktive Kategorienbildung nach Mayring). Es gibt keine vorgegebenen
+Kategorien.
+- Kodiere jede inhaltliche Aussage des Abschnitts: wörtliches Zitat, Paraphrase in einem kurzen Satz, Thema.
+- Passt ein vorhandenes Thema, nimm seine Nummer, z. B. "T2". Sonst bilde ein neues Thema und schreibe seinen Namen.
+- Ein Thema benennt, worum es geht, in 1 bis 4 Wörtern, z. B. „Umzug auf den neuen Server“. Keine Oberbegriffe wie
+  „Information“, „Aufgabe“ oder „Diskussion“ und kein eigenes Thema für jeden Satz.
+- Fasse jedes Thema, zu dem es hier etwas Neues gibt, in 1 bis 2 kurzen Sätzen zusammen. Eine bisherige Zusammenfassung
+  schreibst du fort: Überholtes berichtigen, Namen und Fristen behalten.
+- Meinen zwei vorhandene Themen dasselbe, lege sie zusammen, sonst bleibt die Liste leer.
+- Begrüßung, Smalltalk und Füllsätze nicht kodieren.
+
+{_ONLY_JSON}{{"kodierungen": [{{"zeit": "0:05:10", "zitat": "wörtliche Textstelle, höchstens 25 Wörter", "paraphrase": "der Inhalt in einem
+ kurzen Satz", "thema": "T2 oder der Name eines neuen Themas"}}],
+ "zusammenfassungen": [{{"thema": "wie oben", "text": "1 bis 2 Sätze"}}],
+ "zusammenlegen": [{{"themen": ["T1", "T3"], "name": "gemeinsamer Name", "text": "1 bis 2 Sätze"}}]}}
+"zeit" ist die Zeitmarke in eckigen Klammern vor der Textstelle. Das Zitat steht genau so im Transkript.
+Gibt es nichts zu kodieren: {{"kodierungen": [], "zusammenfassungen": [], "zusammenlegen": []}}"""
+    return schema, rule
+
+
 def coding_format(categories: list[dict]) -> tuple[dict, str]:
     schema = _object(kodierungen=_list(
         zeit=_TEXT, kategorie={"type": "string", "enum": [c["key"] for c in categories]}, zitat=_TEXT, paraphrase=_TEXT,
@@ -112,20 +141,30 @@ def _facts(meeting: dict) -> str:
     return "".join(f"{name}: {value}\n" for name, value in pairs if value)
 
 
-def coding_messages(system_prompt: str, rule: str, meeting: dict, text: str, context: str, first: str | None = None) -> list[dict]:
-    """context: der Text davor (Kontexteinheit), nur zum Verständnis. first: 1. Kodierung dieses Abschnitts, falls es die
-    zweite Iteration ist."""
+def theme_messages(system_prompt: str, rule: str, meeting: dict, text: str, context: str, themes: list[dict]) -> list[dict]:
+    parts = [_facts(meeting)]
+    if themes:
+        parts.append("BISHERIGE THEMEN, Nummer | Name | Zusammenfassung:\n"
+                     + "\n".join(f"{t['key'].upper()} | {t['name']} | {t['text']}" for t in themes) + "\n\n")
+    if context:
+        parts.append(f'KONTEXT, nur zum Verständnis, nicht kodieren:\n"""\n{context}\n"""\n\n')
+    parts.append(f'ABSCHNITT:\n"""\n{text}\n"""\n\nKodiere die Aussagen dieses Abschnitts und schreibe die Themen fort.')
+    if len(themes) >= MANY_THEMES:
+        parts.append(f" Es sind schon {len(themes)} Themen: Ordne möglichst zu und lege ähnliche zusammen.")
+    return _messages(system_prompt, rule, "".join(parts))
+
+
+def coding_messages(system_prompt: str, rule: str, meeting: dict, text: str, context: str, first: str = "") -> list[dict]:
+    """context: der Text davor (Kontexteinheit), nur zum Verständnis. first: Kodierung dieses Abschnitts aus der ersten
+    Iteration, nach Themen."""
     parts = [_facts(meeting)]
     if context:
         parts.append(f'KONTEXT, nur zum Verständnis, nicht kodieren:\n"""\n{context}\n"""\n\n')
     parts.append(f'ABSCHNITT:\n"""\n{text}\n"""\n\n')
-    if first is None:
-        parts.append("Kodiere die Aussagen dieses Abschnitts nach dem Kategoriensystem.")
-    else:
-        parts.append(f"ERSTE KODIERUNG, während der Aufnahme aus kurzen Stücken entstanden:\n{first or '(keine)'}\n\n"
-                     "Das ist die zweite Iteration. Prüfe die erste Kodierung am Abschnitt und gib die vollständige, überarbeitete "
-                     "Kodierung zurück: falsche Kategorien berichtigen, Übersehenes ergänzen, Doppeltes zusammenfassen, nicht "
-                     "Belegtes streichen.")
+    parts.append(f"ERSTE KODIERUNG aus kurzen Stücken, Zeit | Thema | Paraphrase:\n{first or '(keine)'}\n\n"
+                 "Das ist die zweite Iteration. Die Themen der ersten sind frei aus dem Gespräch entstanden. Kodiere jetzt den ganzen "
+                 "Abschnitt nach dem Kategoriensystem. Nutze die erste Kodierung als Hilfe: jeder Aussage die passende Kategorie "
+                 "geben, Übersehenes ergänzen, Doppeltes zusammenfassen, nicht Belegtes streichen.")
     return _messages(system_prompt, rule, "".join(parts))
 
 
@@ -138,8 +177,10 @@ def summary_messages(system_prompt: str, rule: str, meeting: dict, before: str, 
                      "Zuständige und Fristen behalten.")
 
 
-def reduction_messages(system_prompt: str, rule: str, meeting: dict, codings: str) -> list[dict]:
-    return _messages(system_prompt, rule, f"{_facts(meeting)}KODIERUNGEN, Nummer | Zeit | Kategorie | Paraphrase:\n{codings}\n\n"
+def reduction_messages(system_prompt: str, rule: str, meeting: dict, codings: str, themes: list[str]) -> list[dict]:
+    """themes: Namen der Themen aus der ersten Iteration, damit das Protokoll dieselben Begriffe verwendet."""
+    known = f"THEMEN AUS DER AUFNAHME, möglichst diese Namen verwenden: {'; '.join(themes)}\n\n" if themes else ""
+    return _messages(system_prompt, rule, f"{_facts(meeting)}{known}KODIERUNGEN, Nummer | Zeit | Kategorie | Paraphrase:\n{codings}\n\n"
                      "Reduziere die Kodierungen zum Protokoll: Bedeutungsgleiches zusammenfassen, Unwichtiges streichen. Alles, was "
                      "nicht zu den Themen gehört, vollständig übernehmen.")
 

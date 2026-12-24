@@ -53,7 +53,9 @@ def new_meeting(**fields) -> dict:
         "parts": [],            # Abschnitte der Aufnahme: {"start", "duration", "silent"}
         "parts_done": 0,        # so viele davon sind transkribiert
         "complete": False,      # alle Abschnitte sind da
-        "live_error": None,     # Störung während der Aufnahme
+        "live_error": None,     # Störung der Transkription während der Aufnahme
+        "coding_error": None,   # warum die erste Iteration gerade nicht weiterkommt
+        "empty": False,         # im zuletzt kodierten Abschnitt gab es keine inhaltliche Aussage
         "whisper_model": None,
         "transcript": [],       # Rohfassung in Absätzen: {"start", "end", "text", "quality"}
         "coded": 0,             # so viele Absätze hat die erste Iteration schon kodiert
@@ -66,7 +68,13 @@ def iteration(number: int, profile: dict, model: str, codings: list[dict]) -> di
     """Jede Iteration behält das Kodierprofil, mit dem sie entstanden ist, auch wenn es später geändert wird."""
     kept = {k: profile[k] for k in ("id", "name", "categories", "system_prompt")}
     return {"number": number, "created": now(), "llm_model": model, "profile": kept, "codings": codings,
-            "summaries": []}   # je Kategorie: {"kategorie", "text", "anzahl"}, siehe llm.summarize()
+            # Die erste Iteration bildet Themen (siehe llm/themes.py), die zweite fasst je Kategorie zusammen (llm.summarize())
+            **({"themes": []} if number == 1 else {"summaries": []})}
+
+
+def categories(it: dict) -> list[dict]:
+    """Kategorien einer Iteration: Themen oder, bei der zweiten und bei Besprechungen vor Version 0.3.0, die des Profils."""
+    return it["themes"] if "themes" in it else it["profile"]["categories"]
 
 
 def create_meeting(workspace: str, meeting: dict) -> None:
@@ -96,7 +104,7 @@ def list_meetings(workspace: str) -> list[dict]:
 
 
 def summary(meeting: dict) -> dict:
-    hidden = ("transcript", "iterations", "coded", "minutes", "live_error", "parts", "parts_done", "complete", "updated")
+    hidden = ("transcript", "iterations", "coded", "minutes", "live_error", "coding_error", "empty", "parts", "parts_done", "complete", "updated")
     idle = (datetime.now(timezone.utc) - datetime.fromisoformat(meeting["updated"])).total_seconds()
     return {**{k: v for k, v in meeting.items() if k not in hidden}, **facts(meeting),
             # Aufnahme ohne Lebenszeichen: Browser geschlossen oder abgestürzt (Abschnitte kommen sonst alle 30 Sekunden)

@@ -1,5 +1,6 @@
 import asyncio
 
+import httpx
 import pytest
 
 import api_key
@@ -12,6 +13,7 @@ import whisper
 from categories import DEFAULT
 from conftest import CODINGS, OVERVIEW, REDUCTION
 from llm.answer import find_quote, parse_json, read_codings, read_reduction
+from llm.themes import read_themes
 from profiles import TEMPLATES
 
 
@@ -76,9 +78,14 @@ STANDARD = TEMPLATES["standard"]
 PARAGRAPHS = [seg(0, 10, "Der Server ist da."), seg(10, 20, "Jana schreibt die Ankündigung.")]
 
 
-def code(first=None, paragraphs=PARAGRAPHS):
+def code(paragraphs=PARAGRAPHS):
     notes = []
-    return asyncio.run(llm.code(connection.llm(), STANDARD, {}, paragraphs, [], notes, first)), notes
+    return asyncio.run(llm.code(connection.llm(), STANDARD, {}, paragraphs, [], notes, [], {})), notes
+
+
+def find_themes(themes=(), codings=()):
+    it = {"profile": STANDARD, "themes": list(themes), "codings": list(codings)}
+    return asyncio.run(llm.find_themes(connection.llm(), it, {}, PARAGRAPHS, [], []))
 
 
 def coding(category, text, n=0):
@@ -94,10 +101,81 @@ def test_wrong_format_is_corrected_once(servers):
         code()
 
 
-def test_falls_back_to_plain_json_mode(servers):
-    servers.reject_json_schema = True
+def modes(servers) -> list:
+    return [r.get("response_format", {}).get("type") for r in servers.llm_requests]
+
+
+def test_falls_back_to_plain_json_mode_and_remembers(servers):
+    servers.reject_formats = ("json_schema",)
     code()
-    assert [r["response_format"]["type"] for r in servers.llm_requests] == ["json_schema", "json_object"]
+    code()
+    assert modes(servers) == ["json_schema", "json_object", "json_object"]
+
+
+@pytest.mark.parametrize("status", [400, 422, 500])
+def test_server_without_response_format(servers, status):
+    servers.reject_formats, servers.reject_status = ("json_schema", "json_object"), status
+    assert len(find_themes()[0]) == 2 and len(code()[0]) == 2
+    assert modes(servers) == ["json_schema", "json_object", None, None]
+
+
+def test_real_outage_is_not_taken_for_a_missing_json_mode(servers):
+    servers.llm_status = 500
+    with pytest.raises(httpx.HTTPStatusError):
+        code()
+    servers.llm_status = 200
+    servers.llm_requests.clear()
+    code()
+    assert modes(servers) == ["json_schema"]
+
+
+def test_endless_answer_in_json_mode_is_cut_and_asked_again_without(servers):
+    servers.endless_json = True
+    assert len(find_themes()[0]) == 2 and modes(servers) == ["json_schema", None]
+    assert servers.llm_requests[0]["max_tokens"] == servers.llm_requests[1]["max_tokens"] == 4000
+    code()
+    assert modes(servers)[-1] is None
+
+
+# ---------- Themen ----------
+def theme(n, name, text="", merged=()):
+    return {"key": f"t{n}", "name": name, "text": text, "merged": list(merged)}
+
+
+def said(thema, quote="Der Server ist da", paraphrase="Server da"):
+    return {"zeit": "0:00:00", "zitat": quote, "paraphrase": paraphrase, "thema": thema}
+
+
+@pytest.mark.parametrize("given, key", [("T2", "t2"), ("t2 | Umzug", "t2"), ("umzug", "t2"), ("T7: Umzug", "t2"), ("T3", "t2"),
+                                        ("Neu: Kosten", "t4"), ("T9", "t4"), (None, "t4")])
+def test_statement_goes_to_known_or_new_theme(given, key):
+    themes = [theme(1, "Server"), theme(2, "Umzug", merged=["t3"])]
+    after, codings = read_themes({"kodierungen": [said(given)]}, PARAGRAPHS, themes, [])
+    assert codings[0]["kategorie"] == key and codings[0]["belegt"] and len(themes) == 2
+    assert after[-1]["name"] == {"t2": "Umzug", "t4": "Kosten" if given == "Neu: Kosten" else "Weiteres"}[key]
+
+
+def test_themes_are_continued_and_missing_summaries_filled_in():
+    themes, _ = read_themes({"kodierungen": [said("T1"), said("Kosten", paraphrase="Wer zahlt?")], "zusammenfassungen": [
+        {"thema": "T2", "text": "Neu."}, {"thema": "Unbekannt", "text": "x"}]}, PARAGRAPHS, [theme(1, "Server", "Alt."), theme(2, "Umzug", "Alt.")], [])
+    assert [(t["name"], t["text"]) for t in themes] == [("Server", "Alt. Server da."), ("Umzug", "Neu."), ("Kosten", "Wer zahlt?")]
+
+
+def test_similar_themes_are_merged_and_keep_their_passages():
+    themes = [theme(1, "Umzug", "A."), theme(2, "Kosten", "B."), theme(3, "Serverumzug", "C.")]
+    codings = [coding(k, k) for k in ("t1", "t2", "t3")]
+    data = {"kodierungen": [], "zusammenlegen": [{"themen": ["T3", "Umzug"], "name": "Umzug des Servers", "text": ""}, {"themen": ["T2"], "name": "x"}]}
+    after, moved = read_themes(data, PARAGRAPHS, themes, codings)
+    assert after == [theme(1, "Umzug des Servers", "A. C.", ["t3"]), theme(2, "Kosten", "B.")]
+    assert [k["kategorie"] for k in moved] == ["t1", "t2", "t1"]
+    everything = {"kodierungen": [], "zusammenlegen": [{"themen": ["T1", "T2", "T3", "T4"], "name": "Alles"}]}
+    assert len(read_themes(everything, PARAGRAPHS, [*themes, theme(4, "Personal")], codings)[0]) == 4
+
+
+def test_unreachable_server_is_named_quickly():
+    c = connection.llm()
+    assert c.client(600).timeout.connect == 10 and c.client(600).timeout.read == 600
+    assert "keine Verbindung innerhalb" in connection.error_text(httpx.ConnectTimeout(""), c)
 
 
 def test_truncated_prompt_is_noticed(servers):

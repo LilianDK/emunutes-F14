@@ -1,7 +1,6 @@
 """Transkription eines Abschnitts über die OpenAI-kompatible Schnittstelle /v1/audio/transcriptions."""
 import re
 
-import config
 import gate
 from connection import Connection
 
@@ -24,7 +23,7 @@ async def transcribe(client, c: Connection, audio: bytes, start: float, duration
     async def post():
         async with gate.whisper:
             return await client.post(f"{c.base_url}/audio/transcriptions", headers=c.headers(), data=data,
-                                     files={"file": ("abschnitt.wav", audio, "audio/wav")}, timeout=config.WHISPER_TIMEOUT)
+                                     files={"file": ("abschnitt.wav", audio, "audio/wav")})
 
     r = await post()
     if r.status_code in (400, 422):

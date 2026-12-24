@@ -1768,7 +1768,7 @@
       "type": "application",
       "bom-ref": "emunutes-f14-app",
       "name": "emunutes-f14-app",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "licenses": [
         {
           "license": {

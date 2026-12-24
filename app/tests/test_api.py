@@ -4,8 +4,9 @@ import tempfile
 import pytest
 
 import config
+import profiles
 import storage
-from conftest import CODINGS, WS, idle, upload, wait, wav
+from conftest import CODINGS, THEMES, WS, idle, upload, wait, wav
 
 OTHER = {"X-Workspace": "b" * 32}
 WAV = wav()
@@ -37,8 +38,9 @@ def test_from_file_to_minutes(client, servers):
     assert m["minutes"]["themen"][0]["punkte"][0]["belege"] == [1]
 
     one, two, reduction = servers.llm_requests
-    assert "[0:00:00] Der Server ist da." in user(one) and "Teilnehmende: Jana" in user(one) and "ERSTE KODIERUNG" not in user(one)
-    assert "ERSTE KODIERUNG" in user(two) and "| aufgabe | Ankündigung schreiben | Wer: Jana" in user(two)
+    assert "[0:00:00] Der Server ist da." in user(one) and "Teilnehmende: Jana" in user(one) and "KATEGORIENSYSTEM" not in system(one)
+    assert "ERSTE KODIERUNG" in user(two) and "| Ankündigung | Jana kündigt an" in user(two)
+    assert "möglichst diese Namen verwenden: Neuer Server; Ankündigung" in user(reduction)
     assert "2 | 0:00:00 | aufgabe | Ankündigung schreiben" in user(reduction)
 
 
@@ -83,20 +85,22 @@ def live(client, meeting_id, **known):
     return client.get(f"/api/recordings/{meeting_id}/live", headers=WS, params=known).json()
 
 
-def test_recording_is_transcribed_and_coded_while_it_runs(client, servers):
+def test_recording_is_transcribed_and_forms_themes_while_it_runs(client, servers):
     servers.segments[0]["avg_logprob"] = -0.2
     meeting_id = record(client)
     assert put(client, meeting_id, 0).status_code == 200
     idle()
     state = live(client, meeting_id)
     assert state["transcript"][0]["quality"] == "gut" and len(state["codings"]) == 2 and state["waiting"] == state["uncoded"] == 0
+    assert [(t["key"], t["name"], t["text"], t["anzahl"], t["zitat"], t["zeit"]) for t in state["themes"]] == [
+        ("t1", "Neuer Server", "Der Server ist da.", 1, "Der Server ist da", 0),
+        ("t2", "Ankündigung", "Jana schreibt sie.", 1, "Jana schreibt die Ankündigung", 0)]
     assert put(client, meeting_id, 1).status_code == 200
     idle()
     state = live(client, meeting_id, paragraphs=1, codings=2)
     assert state["transcript"][0]["start"] == 10 and len(state["codings"]) == 2 and state["codings"][0]["zeit"] == 10
-    by_category = {s["kategorie"]: (s["text"], s["anzahl"]) for s in state["summaries"]}
-    assert by_category == {"information": ("Der Server ist da, der Umzug kann beginnen.", 2), "aufgabe": ("Jana schreibt die Ankündigung.", 2)}
-    assert "BISHERIGE ZUSAMMENFASSUNGEN:\naufgabe: Ankündigung schreiben (Jana)." in user(servers.llm_requests[2])
+    assert [(t["key"], t["anzahl"]) for t in state["themes"]] == [("t1", 2), ("t2", 2)]
+    assert "BISHERIGE THEMEN" not in user(servers.llm_requests[0]) and "T1 | Neuer Server | Der Server ist da." in user(servers.llm_requests[1])
     assert "KONTEXT" in user(servers.llm_requests[1])
     assert client.get(f"/api/meetings/{meeting_id}", headers=WS).json()["status"] == "aufnahme"
 
@@ -105,7 +109,7 @@ def test_recording_is_transcribed_and_coded_while_it_runs(client, servers):
     m = wait(client, meeting_id)
     assert m["status"] == "fertig" and m["title"] == "Jour fixe" and m["duration"] == 20
     assert len(m["iterations"][0]["codings"]) == 4
-    assert len(servers.whisper_requests) == 2 and len(servers.llm_requests) == 5   # 2x live, 1x je Kategorie, 1x zweite Iteration, 1x Reduktion
+    assert len(servers.whisper_requests) == 2 and len(servers.llm_requests) == 4   # 2x live, 1x zweite Iteration, 1x Reduktion
     assert put(client, meeting_id, 2).status_code == 409
 
 
@@ -140,31 +144,59 @@ def test_whisper_outage_during_recording_is_caught_up(client, servers):
     assert state["error"] is None and [p["start"] for p in state["transcript"]] == [0, 10]
 
 
-def test_llm_outage_during_recording_is_caught_up(client, servers):
+def test_llm_outage_during_recording_is_shown_and_caught_up(client, servers):
     meeting_id = record(client)
-    servers.llm_status = 500
+    servers.llm_status = 503
     put(client, meeting_id, 0)
     idle()
     state = live(client, meeting_id)
-    assert "LLM-Fehler 500" in state["error"] and state["uncoded"] == 1 and state["transcript"]
-    servers.llm_status = 200
-    client.post(f"/api/recordings/{meeting_id}/finish", headers=WS, json={"parts": 1})
-    m = wait(client, meeting_id)
-    assert m["status"] == "fertig" and len(m["iterations"][0]["codings"]) == 2
-
-
-def test_summary_outage_during_recording_is_caught_up(client, servers):
-    meeting_id = record(client)
-    put(client, meeting_id, 0)
-    idle()
-    servers.llm_answers = [CODINGS, "nein", "nein"]
+    assert "LLM-Fehler 503" in state["coding_error"] and state["error"] is None and state["uncoded"] == 1 and state["transcript"]
+    servers.whisper_errors = [503, 503]   # eine Störung von Whisper verdeckt die des LLM nicht
     put(client, meeting_id, 1)
     idle()
     state = live(client, meeting_id)
-    assert state["error"] and state["uncoded"] == 0 and [s["anzahl"] for s in state["summaries"]] == [1, 1]
-    client.post(f"/api/recordings/{meeting_id}/finish", headers=WS, json={"parts": 2})
+    assert "LLM-Fehler" in state["coding_error"] and "Whisper-Fehler" in state["error"]
+    servers.llm_status = 200
+    put(client, meeting_id, 2)
+    idle()
+    state = live(client, meeting_id)
+    assert state["coding_error"] is state["error"] is None and state["uncoded"] == 0 and state["themes"]
+
+
+def test_llm_outage_until_the_end_is_caught_up(client, servers):
+    meeting_id = record(client)
+    servers.llm_status = 503
+    put(client, meeting_id, 0)
+    idle()
+    servers.llm_status = 200
+    client.post(f"/api/recordings/{meeting_id}/finish", headers=WS, json={"parts": 1})
     m = wait(client, meeting_id)
-    assert m["status"] == "fertig" and [s["anzahl"] for s in m["iterations"][0]["summaries"]] == [2, 2]
+    assert m["status"] == "fertig" and len(m["iterations"][0]["codings"]) == 2 and m["coding_error"] is None
+
+
+def test_unusable_answer_does_not_block_the_live_coding(client, servers):
+    meeting_id = record(client)
+    servers.llm_answers = ["nein", "nein"]
+    put(client, meeting_id, 0)
+    idle()
+    state = live(client, meeting_id)
+    assert "Antwort nicht verwendbar" in state["coding_error"] and state["uncoded"] == 0 and not state["themes"]
+    put(client, meeting_id, 1)
+    idle()
+    state = live(client, meeting_id)
+    assert state["coding_error"] is None and len(state["themes"]) == 2
+
+
+def test_passage_without_content_is_reported(client, servers):
+    meeting_id = record(client)
+    servers.llm_answers = [{"kodierungen": [], "zusammenfassungen": [], "zusammenlegen": []}]
+    put(client, meeting_id, 0)
+    idle()
+    state = live(client, meeting_id)
+    assert state["empty"] and state["uncoded"] == 0 and state["coding_error"] is None
+    put(client, meeting_id, 1)
+    idle()
+    assert not live(client, meeting_id)["empty"]
 
 
 def test_interrupted_recording_can_be_finished(client):
@@ -293,21 +325,22 @@ def test_template_can_be_changed_and_reset(client, servers):
     audit["system_prompt"] = "Kurz bitte"
     assert client.put("/api/profiles/audit", headers=WS, json=audit).json()["state"] == "changed"
     wait(client, upload(client, profile="audit"))
-    assert system(servers.llm_requests[0]).startswith("Kurz bitte\n\nKATEGORIENSYSTEM:\n- \"abweichung\"")
+    assert system(servers.llm_requests[0]).startswith("Kurz bitte\n\nAUFGABE: Bilde Themen induktiv")
+    assert system(servers.llm_requests[1]).startswith("Kurz bitte\n\nKATEGORIENSYSTEM:\n- \"abweichung\"")
     assert client.delete("/api/profiles/audit", headers=WS).status_code == 204
     assert client.get("/api/profiles", headers=WS).json()["profiles"][1]["state"] == "template"
     assert client.delete("/api/profiles/audit", headers=WS).status_code == 404
 
 
-def test_profile_applies_to_both_iterations_and_minutes(client, servers):
-    servers.llm_answers = [AUDIT_CODING, AUDIT_CODING, {"titel": "Audit", "zusammenfassung": "Kurz."}]
+def test_profile_applies_to_second_iteration_and_minutes(client, servers):
+    servers.llm_answers = [THEMES, AUDIT_CODING, {"titel": "Audit", "zusammenfassung": "Kurz."}]
     m = wait(client, upload(client, profile="audit"))
-    assert [it["codings"][0]["kategorie"] for it in m["iterations"]] == ["abweichung", "abweichung"]
+    assert [it["codings"][0]["kategorie"] for it in m["iterations"]] == ["t1", "abweichung"]
     first = m["minutes"]["listen"][0]
     assert first["titel"] == "Abweichung" and first["eintraege"][0]["text"] == "Server geliefert"   # vergessen, wieder aufgenommen
 
 
-def test_other_profile_starts_over(client, servers):
+def test_other_profile_keeps_the_themes(client, servers):
     m = wait(client, upload(client))
     idle()
     servers.llm_requests.clear()
@@ -317,7 +350,43 @@ def test_other_profile_starts_over(client, servers):
     assert len(servers.llm_requests) == 2                      # gleiches Profil: erste Iteration bleibt
     client.post(f"/api/meetings/{m['id']}/process", headers=WS, json={"profile": "audit"})
     m = wait(client, m["id"])
-    assert len(servers.llm_requests) == 7 and [it["profile"]["id"] for it in m["iterations"]] == ["audit", "audit"]
+    assert "KATEGORIENSYSTEM" in system(servers.llm_requests[2]) and m["iterations"][1]["profile"]["id"] == "audit"
+    assert m["iterations"][0]["themes"][0]["name"] == "Neuer Server"
+
+
+def old_meeting(**fields) -> dict:
+    """Besprechung aus einer Version vor 0.3.0: Die erste Iteration ist nach dem Kodierprofil kodiert."""
+    profile = profiles.TEMPLATES["standard"]
+    first = {**storage.iteration(2, profile, "alt", [
+        {"kategorie": "beschluss", "zitat": "Der Server ist da", "paraphrase": "Alter Beschluss", "generalisierung": "", "verantwortlich": "",
+         "frist": "", "zeit": 0, "belegt": True}]), "number": 1}
+    m = storage.new_meeting(**{"date": "2027-01-05", "profile": "standard", "status": "fertig", "complete": True, "coded": 1, "parts_done": 1,
+                               "parts": [{"start": 0, "duration": 9, "silent": False}], "iterations": [first],
+                               "transcript": [{"start": 0, "end": 9, "text": "Der Server ist da.", "quality": None}], **fields})
+    del m["coding_error"], m["empty"]
+    storage.create_meeting(WS["X-Workspace"], m)
+    return m
+
+
+def test_old_meeting_can_be_evaluated_again(client, servers):
+    m = old_meeting()
+    client.post(f"/api/meetings/{m['id']}/process", headers=WS)
+    again = wait(client, m["id"])
+    idle()
+    assert again["status"] == "fertig" and "themes" not in again["iterations"][0] and "| Beschluss | Alter Beschluss" in user(servers.llm_requests[0])
+    page = client.get(f"/api/meetings/{m['id']}/export.html", headers=WS).text
+    assert "Kodierung, erste Iteration" in page and "Alter Beschluss" in page
+    client.post(f"/api/meetings/{m['id']}/process", headers=WS, json={"profile": "audit"})
+    assert wait(client, m["id"])["iterations"][0]["themes"]      # anderes Profil: beginnt von vorn, jetzt mit Themen
+
+
+def test_old_recording_in_progress_starts_over_with_themes(client):
+    m = old_meeting(status="aufnahme", complete=False)
+    assert live(client, m["id"])["themes"] == []
+    put(client, m["id"], 1)
+    idle()
+    state = live(client, m["id"])
+    assert state["uncoded"] == 0 and len(state["themes"]) == 2 and all(k["kategorie"].startswith("t") for k in state["codings"])
 
 
 # ---------- Export ----------
@@ -328,6 +397,8 @@ def test_export_json_has_both_iterations(client):
     assert 'filename="2027-01-05_groesse-titel.json"' in r.headers["content-disposition"] and r.headers["cache-control"] == "no-store"
     data = json.loads(r.content)
     assert [it["number"] for it in data["iterations"]] == [1, 2] and data["transcript"] and data["minutes"]
+    first = data["iterations"][0]
+    assert first["method"] == "induktiv" and "profile" not in first and first["codings"][0]["kategorie"] == first["themes"][0]["key"]
 
 
 def test_export_json_during_recording(client):
@@ -346,7 +417,7 @@ def test_export_html_is_escaped_and_self_contained(client, servers):
     wait(client, meeting_id)
     page = client.get(f"/api/meetings/{meeting_id}/export.html", headers=WS).text
     assert "<img" not in page and "<script>x" not in page and "&lt;img src=x" in page
-    assert "05.01.2027" in page and "erste Iteration" in page and "zweite Iteration" in page and "http" not in page
+    assert "05.01.2027" in page and "Themen, erste Iteration (2)" in page and "Neuer Server" in page and "zweite Iteration" in page and "http" not in page
     assert "Je Kategorie" in page and "Ankündigung schreiben (Jana)." in page
     assert client.get(f"/api/meetings/{meeting_id}/export.docx", headers=WS).status_code == 422
 

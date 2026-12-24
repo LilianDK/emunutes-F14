@@ -24,14 +24,24 @@ def filename(meeting: dict, ending: str) -> str:
 
 
 # ---------- JSON ----------
+def _portable(it: dict) -> dict:
+    """Bei der ersten Iteration das Kategoriensystem des Profils weglassen, es wurde dort nicht verwendet."""
+    if "themes" not in it:
+        return it
+    codings = [{k: v for k, v in c.items() if k not in ("generalisierung", "verantwortlich", "frist")} for c in it["codings"]]
+    return {"number": it["number"], "created": it["created"], "llm_model": it["llm_model"], "method": "induktiv",
+            "themes": it["themes"], "codings": codings}
+
+
 def build_json(meeting: dict) -> str:
-    """Alles, was die App zur Besprechung weiß. Zeiten in Sekunden, "belege" sind Nummern (ab 1) in der letzten Iteration."""
+    """Alles, was die App zur Besprechung weiß. Zeiten in Sekunden, "belege" sind Nummern (ab 1) in der letzten Iteration.
+    Die erste Iteration enthält "themes": induktiv gebildete Themen, auf deren "key" sich "kategorie" ihrer Kodierungen bezieht."""
     if not meeting["transcript"]:
         raise NotReady("Zu dieser Besprechung gibt es noch keine Rohfassung.")
     keys = ("title", "date", "participants", "terms", "language", "filename", "status", "whisper_model", "notes")
-    data = {"format": "emunutes-F14", "format_version": 1, "exported": storage.now(),
+    data = {"format": "emunutes-F14", "format_version": 2, "exported": storage.now(),
             "meeting": {**{k: meeting[k] for k in keys}, "duration": storage.facts(meeting)["duration"]},
-            "transcript": meeting["transcript"], "iterations": meeting["iterations"], "minutes": meeting["minutes"]}
+            "transcript": meeting["transcript"], "iterations": [_portable(it) for it in meeting["iterations"]], "minutes": meeting["minutes"]}
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 
@@ -82,20 +92,38 @@ def _minutes(m: dict) -> str:
     return "".join(out)
 
 
+_UNPROVEN = " (nicht wörtlich in der Rohfassung)"
+
+
 def _by_category(it: dict) -> str:
     """Zusammenfassung je Kategorie; Besprechungen aus Version 0.1.0 haben noch keine."""
     names = {c["key"]: c["name"] for c in it["profile"]["categories"]}
     return "".join(f"<h3>{escape(names.get(s['kategorie'], s['kategorie']))}</h3><p>{escape(s['text'])}</p>" for s in it.get("summaries", []))
 
 
+def _themes(it: dict) -> str:
+    """Induktiv gebildete Themen mit Zusammenfassung und allen Textstellen, aus denen sie entstanden sind."""
+    out = []
+    for t in it["themes"]:
+        own = [k for k in it["codings"] if k["kategorie"] == t["key"]]
+        out.append(f"<h3>{escape(t['name'])}</h3><p>{escape(t['text'])}</p><ul>" + "".join(
+            f"<li>{escape(k['paraphrase'])}{_link(k['zeit'])}"
+            + (f"<br><q>{escape(k['zitat'])}</q>" + ("" if k["belegt"] else _UNPROVEN) if k["zitat"] else "") + "</li>" for k in own) + "</ul>")
+    return "".join(out)
+
+
 def _iteration(it: dict) -> str:
+    if "themes" in it:
+        return (f"<details><summary>Themen, erste Iteration ({len(it['themes'])})</summary><p class='facts'>Induktiv aus dem Gespräch "
+                f"gebildet, {len(it['codings'])} Textstellen · LLM: {escape(it['llm_model'])}</p>{_themes(it)}</details>")
     names = {c["key"]: c["name"] for c in it["profile"]["categories"]}
     rows = [(str(n), _link(k["zeit"]), escape(names.get(k["kategorie"], k["kategorie"])),
-             f"<q>{escape(k['zitat'])}</q>" + ("" if k["belegt"] else " (nicht wörtlich in der Rohfassung)"),
+             f"<q>{escape(k['zitat'])}</q>" + ("" if k["belegt"] else _UNPROVEN),
              escape(k["paraphrase"]), escape(k["generalisierung"])) for n, k in enumerate(it["codings"], 1)]
     label = "erste Iteration" if it["number"] == 1 else "zweite Iteration"
     return (f"<details><summary>Kodierung, {label} ({len(rows)})</summary><p class='facts'>Kodierprofil: {escape(it['profile']['name'])} · "
-            f"LLM: {escape(it['llm_model'])}</p>" + (_by_category(it) if it["number"] == 1 else "") + _table(("Nr.", "Stelle", "Kategorie", "Zitat", "Paraphrase", "Generalisierung"), rows) + "</details>")
+            f"LLM: {escape(it['llm_model'])}</p>" + (_by_category(it) if it["number"] == 1 else "")
+            + _table(("Nr.", "Stelle", "Kategorie", "Zitat", "Paraphrase", "Generalisierung"), rows) + "</details>")
 
 
 def build_html(meeting: dict) -> str:

@@ -10,7 +10,6 @@ let dirty = false;
 
 const byId = (id) => profiles.find((p) => p.id === id);
 export const allProfiles = () => profiles;
-export const selectedProfile = () => byId($("m-profile").value) || profiles[0];
 
 export const profileOptions = (current) => profiles.map((p) =>
   `<option value="${p.id}" ${p.id === current ? "selected" : ""}>${esc(p.name)}</option>`).join("");
