@@ -30,7 +30,12 @@ export function breathing(seconds) {
 export function createOrb(canvas, getLevel, isPaused) {
   const context = canvas.getContext("2d");
   const theme = getComputedStyle(document.documentElement);
-  const colors = SHAPES.map((shape) => theme.getPropertyValue(shape.color).trim());
+  // Je Form drei Töne: beschienen, eigentliche Farbe, im Schatten
+  const tones = SHAPES.map((shape) => {
+    const base = theme.getPropertyValue(shape.color).split(",").map(Number);
+    return [base.map((v) => v + (255 - v) * 0.32), base, base.map((v) => v * 0.52)];
+  });
+  const paint = ([red, green, blue], alpha) => `rgba(${red}, ${green}, ${blue}, ${alpha * dim})`;
   let voice = 0, clock = 0, last = 0, frame = 0, dim = 1;
 
   function resize() {
@@ -57,16 +62,36 @@ export function createOrb(canvas, getLevel, isPaused) {
     context.clearRect(0, 0, width, height);
     SHAPES.forEach(({ size, away, angle, uneven }, n) => {
       const breath = breathing(clock - (SHAPES.length - 1 - n) * DELAY);
-      const radius = unit * size * (0.70 + 0.27 * breath + 0.05 * voice);
       const turn = angle + clock * 0.05;
+      const near = 1 + 0.05 * Math.sin(turn * 2 + n * 1.3);           // beim Drehen kommt jede Form etwas näher und weicht zurück
+      const radius = unit * size * near * (0.70 + 0.27 * breath + 0.05 * voice);
       const x = width / 2 + Math.cos(turn) * away * unit * (0.6 + 0.6 * breath);
       const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
-      const fill = context.createRadialGradient(x, y, 0, x, y, radius * (1 + uneven));      // zum Rand hin etwas dichter
-      fill.addColorStop(0, `rgba(${colors[n]}, ${0.17 * dim})`);
-      fill.addColorStop(1, `rgba(${colors[n]}, ${0.34 * dim})`);
+      const [light, base, shade] = tones[n];
+
+      // Körper: Licht von oben links, unten rechts im Schatten
+      const body = context.createRadialGradient(x - radius * 0.42, y - radius * 0.48, radius * 0.05, x - radius * 0.12, y - radius * 0.14, radius * 1.22);
+      body.addColorStop(0, paint(light, 0.42));
+      body.addColorStop(0.5, paint(base, 0.32));
+      body.addColorStop(0.8, paint(base, 0.36));
+      body.addColorStop(1, paint(shade, 0.48));
       outline(x, y, radius, uneven, n + 1);
-      context.fillStyle = fill;
+      context.fillStyle = body;
+      context.shadowColor = `rgba(12, 6, 44, ${0.5 * dim})`;           // weicher Schatten auf die Formen dahinter
+      context.shadowBlur = unit * 0.16;
+      context.shadowOffsetX = unit * 0.035;
+      context.shadowOffsetY = unit * 0.06;
       context.fill();
+      context.shadowColor = "transparent";
+
+      // Zarter heller Rand auf der Lichtseite
+      const rim = context.createLinearGradient(x - radius * 0.7, y - radius * 0.75, x + radius * 0.5, y + radius * 0.55);
+      rim.addColorStop(0, paint(light, 0.5));
+      rim.addColorStop(0.55, paint(light, 0.12));
+      rim.addColorStop(1, paint(light, 0));
+      context.strokeStyle = rim;
+      context.lineWidth = Math.max(1, unit * 0.007);
+      context.stroke();
     });
   }
 

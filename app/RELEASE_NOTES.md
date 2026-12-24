@@ -11,7 +11,7 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 ## Versionen
 
 ### 0.2.1
-- Der Orbit besteht jetzt aus mehreren ähnlich großen, durchsichtigen Formen, jede in einem eigenen Ton von Lila bis Blau. Sie liegen leicht versetzt übereinander und atmen ruhig wie beim Meditieren
+- Der Orbit besteht jetzt aus mehreren ähnlich großen, durchsichtigen Formen, jede in einem eigenen Ton von Lila bis Blau. Sie wirken leicht räumlich, liegen versetzt übereinander und atmen ruhig wie beim Meditieren
 - Hinter der Aufnahme liegt ein dezentes Weltall mit zarten Nebeln und kleinen Sternen
 - Das Symbol im Browser-Tab zeigt dieselben Formen. Sie atmen, solange aufgenommen wird
 - Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage
