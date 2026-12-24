@@ -11,7 +11,7 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 ## Versionen
 
 ### 0.3.1
-- Neue Farben für den Orbit: Ultramarin und Türkis hinten, Pfirsich und Rosa in der Mitte, Flieder mit Pfirsich und Blau vorne. Er ist jetzt wie mit Gouache gemalt, mit sichtbaren Pinselstrichen
+- Neue Farben für den Orbit: Ultramarin hinten, Rosa in der Mitte, Flieder mit Pfirsich und Blau vorne. Er ist jetzt wie mit Gouache gemalt, mit sichtbaren Pinselstrichen und durchscheinenden Schichten
 - Hinter der Aufnahme liegt dezent eine gemalte Wolkenwelt mit kleinen Sternen. Das Symbol im Browser-Tab passt dazu
 
 ### 0.3.0

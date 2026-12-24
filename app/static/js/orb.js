@@ -16,9 +16,9 @@ const POINTS = 96;                              // Stützstellen je Umriss
 
 // Farbe, Größe, Abstand von der Mitte, Richtung, Deckkraft
 const SHAPES = [
-  { color: "--orb-1", size: 1.00, away: 0.075, angle: 2.8, solid: 0.72 },
-  { color: "--orb-3", size: 0.97, away: 0.080, angle: 4.9, solid: 0.72 },
-  { color: "--orb-2", size: 0.93, away: 0.080, angle: 0.7, solid: 0.8 },
+  { color: "--orb-1", size: 1.00, away: 0.075, angle: 2.8, solid: 0.34 },
+  { color: "--orb-3", size: 0.97, away: 0.080, angle: 4.9, solid: 0.34 },
+  { color: "--orb-2", size: 0.93, away: 0.080, angle: 0.7, solid: 0.34 },
 ];
 
 const REACH = 1.5;                              // so weit über den Radius hinaus ist jede Schicht bemalt, Platz zum Wabern
@@ -110,7 +110,7 @@ export function createOrb(canvas, getLevel, isPaused) {
     context.save();
     context.translate(-aside, 0);
     context.fillStyle = "#000";
-    context.shadowColor = `rgba(12, 6, 44, ${0.3 * dim})`;
+    context.shadowColor = `rgba(12, 6, 44, ${0.09 * dim})`;
     context.shadowBlur = unit * 0.16;
     context.shadowOffsetX = aside + unit * 0.035;
     context.shadowOffsetY = unit * 0.06;

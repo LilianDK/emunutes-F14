@@ -67,9 +67,9 @@
   --orb-hot: 140, 212, 255;        /* Hellblau: Bedienelemente (R, G, B) */
   --orb-mid: 186, 140, 255;        /* Lila: Linien */
   /* die drei atmenden Formen, je Licht, Farbe und Schatten */
-  --orb-1-light: 90, 206, 236;   --orb-1: 44, 104, 240;   --orb-1-shade: 50, 44, 190;     /* hinten: Ultramarin mit Türkis */
-  --orb-2-light: 255, 190, 160;  --orb-2: 170, 104, 222;  --orb-2-shade: 44, 72, 220;     /* vorne: Pfirsich, Flieder, Blau */
-  --orb-3-light: 255, 196, 150;  --orb-3: 250, 118, 156;  --orb-3-shade: 160, 60, 200;    /* Mitte: Pfirsich, Rosa, Lila */
+  --orb-1-light: 150, 120, 255;  --orb-1: 44, 104, 240;   --orb-1-shade: 50, 44, 190;     /* hinten: Ultramarin */
+  --orb-2-light: 255, 186, 168;  --orb-2: 170, 104, 222;  --orb-2-shade: 44, 72, 220;     /* vorne: Pfirsich, Flieder, Blau */
+  --orb-3-light: 255, 160, 170;  --orb-3: 250, 118, 156;  --orb-3-shade: 160, 60, 200;    /* Mitte: Rosa, Lila */
   --orb-bg: #131a4c;               /* Weltall: Grundton */
   --sky-strength: 0.36;            /* gemalte Wolken dahinter: 0 = aus, 1 = kräftig */
   --sky-light: 255, 206, 150;      /* Licht, Koralle, Rosa, Flieder, ferne Wolken */
