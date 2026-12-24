@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>emunutes-F14</title>
-  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link id="favicon" rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <script>
     // Unterpfad-Betrieb (z. B. hinter einem Proxy unter /emunutes): Alle Pfade in der App sind relativ.
     if (!/\/$|\.html$/.test(location.pathname)) {
@@ -133,7 +133,7 @@
     </div>
     <div id="table-wrap" class="table-wrap" hidden>
       <table>
-        <thead><tr><th>Besprechung</th><th>Datum</th><th>Dauer</th><th>Status</th></tr></thead>
+        <thead><tr><th>Besprechung</th><th>Datum</th><th>Dauer</th><th>Status</th><th><span class="sr">Löschen</span></th></tr></thead>
         <tbody id="meeting-rows"></tbody>
       </table>
     </div>
@@ -163,8 +163,9 @@
 </aside>
 </main>
 
-<!-- Laufende Aufnahme: pulsierender Orbit, darüber der Mitschnitt (js/recorder.js, js/orb.js, js/livelog.js) -->
+<!-- Laufende Aufnahme: Weltall, davor die atmenden Formen, darüber der Mitschnitt (js/recorder.js, js/space.js, js/orb.js, js/livelog.js) -->
 <section id="recorder" class="recorder" role="dialog" aria-label="Aufnahme" hidden>
+  <div id="space" class="space" aria-hidden="true"></div>
   <canvas id="orb" class="orb" aria-hidden="true"></canvas>
   <div class="recorder-top">
     <div class="recorder-state"><i class="rec-dot live"></i><span id="recorder-label" role="status">Aufnahme läuft</span></div>

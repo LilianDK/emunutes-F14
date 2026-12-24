@@ -10,6 +10,13 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.2.1
+- Der Orbit besteht jetzt aus drei durchsichtigen Schichten in Lila, Blauviolett und Blau. Sie wabern, drehen sich langsam und atmen ruhig. Spricht jemand, pulsieren sie direkt mit der Stimme
+- Hinter der Aufnahme liegt ein dezentes Weltall mit zarten Nebeln und kleinen Sternen
+- Das Symbol im Browser-Tab zeigt dieselben Formen. Sie atmen, solange aufgenommen wird
+- Löschen geht jetzt direkt in der Liste der Besprechungen, auch bei fehlgeschlagenen. Vorher kommt eine Rückfrage
+- Behoben: Nach „Neu auswerten“ schloss sich die Ansicht rechts
+
 ### 0.2.0
 - Dritte Spalte: Neben Rohfassung und Kodierung steht jetzt je Kategorie eine kurze Zusammenfassung. Sie aktualisiert sich während der Aufnahme
 - „Meeting beenden“ erstellt die Zusammenfassungen je Kategorie aus der zweiten Iteration neu. Sie stehen auch im HTML- und JSON-Export

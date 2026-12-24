@@ -1,133 +1,128 @@
-// Orbit während der Aufnahme: ein weich leuchtender Kern, runde Bahnen und schwebende Lichtpunkte.
-// Er atmet ruhig und wird mit der Stimme heller und größer. Farben: css/theme.css (--orb-…).
+// Orbit während der Aufnahme: drei ähnlich große, durchsichtige Schichten liegen leicht versetzt übereinander. Ist es still,
+// atmen sie ruhig wie beim Meditieren, wabern und drehen sich langsam. Spricht jemand, pulsieren sie direkt mit der Lautstärke.
+// Farben: css/theme.css, --orb-1 bis --orb-3.
 
 const FPS = 30;
-const BREATH = 4;            // Sekunden je Atemzug
-const TAU = Math.PI * 2;
-const rand = (a, b) => a + Math.random() * (b - a);
+const IN = 4, HOLD = 1, OUT = 6, REST = 1;      // Atemzug in Sekunden: ein, halten, aus, Pause
+const DELAY = 0.30;                             // so viele Sekunden später atmet jeweils die nächstgrößere Form
+const WOBBLE = 0.115, LAG = 0.65;               // Stärke des Waberns; so viele Sekunden folgt jede Form der vorigen
+const RISE = 0.05, FALL = 0.26;                 // Sekunden: so schnell folgt der Puls der Stimme, so weich klingt er aus
+const ECHO = 0.045;                             // so viele Sekunden später erreicht der Puls die jeweils nächste Schicht
+const QUIET = 0.03;                             // Pegel darunter gilt als Stille (Raumrauschen)
+const TURN = 26;                                // Sekunden für eine ganze Drehung des Gebildes
+const POINTS = 96;                              // Stützstellen je Umriss
+
+// Farbe, Größe, Abstand von der Mitte, Richtung
+const SHAPES = [
+  { color: "--orb-1", size: 1.00, away: 0.075, angle: 2.8 },
+  { color: "--orb-3", size: 0.97, away: 0.080, angle: 4.9 },
+  { color: "--orb-2", size: 0.93, away: 0.080, angle: 0.7 },
+];
+
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
-const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-/** Weicher Lichtfleck als Bild; viel schneller als shadowBlur je Punkt. */
-function glow(rgb) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d");
-  const fill = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  for (const [at, alpha] of [[0, 1], [0.25, 0.8], [0.5, 0.38], [0.75, 0.1], [1, 0]]) fill.addColorStop(at, `rgba(${rgb},${alpha})`);
-  g.fillStyle = fill;
-  g.fillRect(0, 0, 256, 256);
-  return c;
+/** 0 = ausgeatmet, 1 = eingeatmet; Übergänge ohne Kanten. */
+export function breathing(seconds) {
+  const t = Math.max(0, seconds) % (IN + HOLD + OUT + REST);
+  if (t < IN) return ease(t / IN);
+  if (t < IN + HOLD) return 1;
+  if (t < IN + HOLD + OUT) return 1 - ease((t - IN - HOLD) / OUT);
+  return 0;
 }
 
-// Runde, leicht gewellte Bahnen: Radius (1 = halbe Bildhöhe), Zahl und Höhe der Wellen, Tempo, Deckkraft der Fläche und der Linie
-const PETALS = [
-  { r: 0.92, waves: 3, height: 0.07, speed: 0.1, fill: 0.09, line: 0.34 },
-  { r: 0.76, waves: 4, height: 0.06, speed: -0.13, fill: 0.1, line: 0.42 },
-  { r: 0.6, waves: 3, height: 0.08, speed: 0.17, fill: 0.12, line: 0.5 },
-  { r: 0.46, waves: 5, height: 0.05, speed: -0.2, fill: 0.14, line: 0.55 },
-];
-
-// Farbflecken im Kern: Abstand von der Mitte, Größe, Tempo
-const BLOBS = [
-  { off: 0.05, size: 0.78, speed: 0.35, tone: "mid" },
-  { off: 0.08, size: 0.62, speed: -0.5, tone: "hot" },
-  { off: 0.07, size: 0.5, speed: 0.6, tone: "mid" },
-  { off: 0.05, size: 0.42, speed: -0.7, tone: "hot" },
-];
-
-function makeDots() {
-  return Array.from({ length: 90 }, () => ({
-    a: rand(0, TAU), r: rand(0.36, 1.15), speed: rand(0.02, 0.07), bob: rand(0, TAU),
-    size: Math.random() < 0.18 ? rand(30, 64) : rand(10, 24), light: rand(0.5, 1), hot: Math.random() < 0.5,
-  }));
+/** Macht aus dem Pegel den Puls von 0 bis 1. Leise Mikrofone werden angehoben, gemessen am lautesten Ton der letzten Sekunden. */
+function createPulse() {
+  const past = [];
+  let value = 0, loudest = 0.25, time = 0;
+  return {
+    listen(level, dt) {
+      loudest = Math.max(level, 0.12, loudest * Math.exp(-dt / 8));
+      const goal = Math.min(1, Math.max(0, level - QUIET) / (loudest - QUIET)) ** 0.8;
+      value += (goal - value) * (1 - Math.exp(-dt / (goal > value ? RISE : FALL)));
+      time += dt;
+      past.unshift([time, value]);
+      while (past.length > 1 && past[past.length - 1][0] < time - 0.5) past.pop();
+    },
+    /** Wert vor so vielen Sekunden */
+    at(ago) { return (past.find(([then]) => then <= time - ago) || [0, 0])[1]; },
+  };
 }
 
 export function createOrb(canvas, getLevel, isPaused) {
-  const ctx = canvas.getContext("2d");
-  const HOT = color("--orb-hot"), MID = color("--orb-mid"), DEEP = color("--orb-deep");
-  const lights = { hot: glow(HOT), mid: glow(MID), deep: glow(DEEP), core: glow(color("--orb-core")) };
-  const dots = makeDots();
-  const ripples = [];
-  let w = 0, h = 0, unit = 1, cx = 0, cy = 0, scale = 1;
-  let voice = 0, clock = 0, breath = 0, last = 0, frame = 0, dim = 1;
+  const context = canvas.getContext("2d");
+  const theme = getComputedStyle(document.documentElement);
+  // Je Form drei Töne: beschienen, eigentliche Farbe, im Schatten
+  const tones = SHAPES.map((shape) => {
+    const base = theme.getPropertyValue(shape.color).split(",").map(Number);
+    return [base.map((v) => v + (255 - v) * 0.32), base, base.map((v) => v * 0.52)];
+  });
+  const paint = ([red, green, blue], alpha) => `rgba(${red}, ${green}, ${blue}, ${alpha * dim})`;
+  const pulse = createPulse();
+  let clock = 0, last = 0, frame = 0, dim = 1;
 
   function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, 1.5);
-    w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
-    h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
-    unit = Math.min(w * 0.62, h * 0.5);
-    scale = Math.max(0.5, unit / 420);
-    cx = w / 2;
-    cy = h * 0.42;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
     draw();
   }
 
-  const spot = (image, x, y, size, light) => {
-    ctx.globalAlpha = Math.max(0, Math.min(1, light));
-    ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
-  };
-
-  /** Geschlossene weiche Linie um die Mitte. */
-  function petal(p, swell) {
-    ctx.beginPath();
-    for (let i = 0; i <= 120; i++) {
-      const a = (i / 120) * TAU;
-      const wave = Math.sin(a * p.waves + clock * p.speed * 5) + 0.5 * Math.sin(a * 2 - clock * p.speed * 3);
-      const r = p.r * unit * swell * (1 + p.height * wave * (0.7 + 0.6 * voice));
-      const x = cx + Math.cos(a + clock * p.speed) * r * 1.15, y = cy + Math.sin(a + clock * p.speed) * r * 0.92;
-      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  /** Umriss, der wabert wie in einer Lavalampe: runde Ausbuchtungen wandern um den Rand, werden größer und wieder kleiner.
+      Alle Formen wabern gleich, nur leicht zeitversetzt (t), damit sie wie ein Körper aus Schichten wirken. */
+  function outline(x, y, radius, wobble, ripple, t, spin) {
+    const two = 0.60 + 0.25 * Math.sin(t * 0.43 + 1.9);
+    const three = 0.42 + 0.22 * Math.sin(t * 0.57 + 4.1);
+    const four = 0.12 + 0.08 * Math.sin(t * 0.71 + 2.7);
+    context.beginPath();
+    for (let i = 0; i < POINTS; i++) {
+      const a = (i / POINTS) * 2 * Math.PI;
+      const bump = two * Math.sin(2 * a + t * 0.80 + 2.1) + three * Math.sin(3 * a - t * 1.05 + 3.7)
+        + four * Math.sin(4 * a + t * 0.90 + 1);
+      const wave = Math.sin(5 * a - t * 3.1) * (0.6 + 0.4 * Math.sin(a + t * 1.3));       // kleine Wellen, nur beim Sprechen
+      const r = radius * (1 + wobble * bump + ripple * wave);
+      context.lineTo(x + Math.cos(a + spin) * r, y + Math.sin(a + spin) * r);
     }
-    ctx.closePath();
+    context.closePath();
   }
 
   function draw() {
-    const air = 0.5 - 0.5 * Math.cos((clock / BREATH) * TAU);      // 0 = ausgeatmet, 1 = eingeatmet
-    const power = (0.72 + 0.28 * air + 0.35 * voice) * dim;
-    const swell = 1 + (0.09 * air + 0.14 * voice) * dim;
-    // Normal übereinander statt aufaddiert: So bleiben die Farben zart und brennen nicht zu Weiß aus
-    ctx.clearRect(0, 0, w, h);
-    spot(lights.deep, cx, cy, unit * 3 * swell, 0.5 * power);
+    const { width, height } = canvas, unit = 0.51 * Math.min(width * 0.62, height * 0.5);
+    context.clearRect(0, 0, width, height);
+    SHAPES.forEach(({ size, away, angle }, n) => {
+      const breath = breathing(clock - (SHAPES.length - 1 - n) * DELAY);
+      const spin = (clock / TURN) * 2 * Math.PI, turn = angle + spin;
+      const near = 1 + 0.025 * Math.sin(turn);           // beim Drehen kommt jede Form etwas näher und weicht zurück
+      const voice = pulse.at(n * ECHO);
+      const radius = unit * size * near * (0.68 + 0.20 * breath + 0.24 * voice);
+      const x = width / 2 + Math.cos(turn) * away * unit * (0.6 + 0.6 * breath);
+      const y = height * 0.42 + Math.sin(turn) * away * unit * (0.6 + 0.6 * breath);
+      const [light, base, shade] = tones[n];
 
-    PETALS.forEach((p, i) => {
-      petal(p, swell);
-      ctx.fillStyle = `rgb(${i % 2 ? HOT : MID})`;
-      ctx.globalAlpha = Math.min(1, p.fill * power);
-      ctx.fill();
-      ctx.strokeStyle = `rgb(${i % 2 ? HOT : MID})`;
-      ctx.lineWidth = 6 * scale;                                     // breiter Schein unter der feinen Linie
-      ctx.globalAlpha = Math.min(1, p.line * 0.3 * power);
-      ctx.stroke();
-      ctx.lineWidth = 1.8 * scale;
-      ctx.globalAlpha = Math.min(1, p.line * power);
-      ctx.stroke();
+      // Körper: Licht von oben links, unten rechts im Schatten
+      const body = context.createRadialGradient(x - radius * 0.42, y - radius * 0.48, radius * 0.05, x - radius * 0.12, y - radius * 0.14, radius * 1.22);
+      body.addColorStop(0, paint(light, 0.42));
+      body.addColorStop(0.5, paint(base, 0.32));
+      body.addColorStop(0.8, paint(base, 0.36));
+      body.addColorStop(1, paint(shade, 0.48));
+      outline(x, y, radius, WOBBLE * (1 + 0.5 * voice), 0.05 * voice, clock - n * LAG, spin);
+      context.fillStyle = body;
+      context.shadowColor = `rgba(12, 6, 44, ${0.5 * dim})`;           // weicher Schatten auf die Formen dahinter
+      context.shadowBlur = unit * 0.16;
+      context.shadowOffsetX = unit * 0.035;
+      context.shadowOffsetY = unit * 0.06;
+      context.fill();
+      context.shadowColor = "transparent";
+
+      // Zarter heller Rand auf der Lichtseite
+      const rim = context.createLinearGradient(x - radius * 0.7, y - radius * 0.75, x + radius * 0.5, y + radius * 0.55);
+      rim.addColorStop(0, paint(light, 0.5));
+      rim.addColorStop(0.55, paint(light, 0.12));
+      rim.addColorStop(1, paint(light, 0));
+      context.strokeStyle = rim;
+      context.lineWidth = Math.max(1, unit * 0.007);
+      context.stroke();
     });
-
-    // Mit jedem Atemzug läuft ein weicher Ring nach außen
-    for (const ripple of ripples) {
-      const life = ripple / BREATH;
-      ctx.globalAlpha = 0.4 * (1 - life) ** 2 * dim;
-      ctx.strokeStyle = `rgb(${HOT})`;
-      ctx.lineWidth = (3 + 12 * life) * scale;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, (0.3 + 0.75 * life) * unit * 1.08, (0.3 + 0.75 * life) * unit * 0.94, 0, 0, TAU);
-      ctx.stroke();
-    }
-
-    for (const d of dots) {
-      const a = d.a + clock * d.speed, r = (d.r + 0.02 * Math.sin(clock * 0.8 + d.bob)) * unit * swell;
-      const twinkle = 0.75 + 0.25 * Math.sin(clock * 1.1 + d.bob);
-      spot(d.hot ? lights.hot : lights.mid, cx + Math.cos(a) * r * 1.2, cy + Math.sin(a) * r * 0.9,
-        d.size * scale, d.light * twinkle * power * (d.size > 25 ? 0.5 : 1));
-    }
-
-    // Kern: langsam wandernde Farbflecken, hell in der Mitte, ohne Rand
-    for (const b of BLOBS) {
-      const a = clock * b.speed + b.size * 9;
-      spot(lights[b.tone], cx + Math.cos(a) * b.off * unit, cy + Math.sin(a) * b.off * unit, b.size * 1.15 * unit * swell, 0.95 * power);
-    }
-    spot(lights.core, cx, cy, 0.42 * unit * swell, 1.1 * power);
   }
 
   function step(now) {
@@ -136,25 +131,19 @@ export function createOrb(canvas, getLevel, isPaused) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const paused = isPaused();
-    dim += ((paused ? 0.4 : 1) - dim) * 0.1;
-    const level = getLevel();
-    voice += (level - voice) * (level > voice ? 0.25 : 0.08);        // sanft hoch, langsam zurück
-    if (!paused) {
-      clock += dt;
-      if (Math.floor(clock / BREATH) > breath) { breath = Math.floor(clock / BREATH); ripples.push(0); }
-      ripples.forEach((age, i) => { ripples[i] = age + dt; });
-      while (ripples.length && ripples[0] >= BREATH) ripples.shift();
-    }
+    dim += ((paused ? 0.45 : 1) - dim) * 0.1;
+    pulse.listen(paused ? 0 : getLevel(), dt);
+    if (!paused) clock += dt;
     draw();
   }
 
-  /** Ohne Bewegung (Einstellung im Betriebssystem): stilles Bild, nur die Helligkeit folgt langsam der Stimme. */
+  /** Ohne Bewegung (Einstellung im Betriebssystem): stilles Bild, das nur bei Pause blasser wird. */
   function stepStill() {
-    dim = isPaused() ? 0.4 : 1;
-    voice += (getLevel() - voice) * 0.3;
+    dim = isPaused() ? 0.45 : 1;
     draw();
   }
 
+  if (reducedMotion.matches) clock = IN;
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();

@@ -45,6 +45,11 @@ button.primary { background: var(--primary); color: var(--on-primary); font-weig
 button.primary:hover { background: var(--primary-hover); }
 button.secondary { background: var(--surface); color: var(--text); border-color: var(--line); }
 button.secondary:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+button.danger { background: var(--danger); color: #fff; font-weight: var(--weight-bold); }
+button.danger:hover { filter: brightness(1.12); }
+button.delete { background: var(--surface); color: var(--danger-text); border-color: currentColor; white-space: nowrap; }
+button.delete:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+.trash { width: 17px; height: 17px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 button.ghost { background: transparent; color: var(--text); }
 button.icon { background: none; border: 0; padding: var(--space-1) var(--space-2); font-size: 1.1rem; color: var(--muted); }
 button.icon:hover { color: var(--text); }

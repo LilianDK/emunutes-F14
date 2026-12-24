@@ -28,7 +28,7 @@ anderen Rechner aus nutzt, braucht also HTTPS davor.
 ## Bedienung
 
 1. **Kodierprofil wählen**: „Besprechung“, „Auditgespräch“ oder ein eigenes.
-2. **Aufnahme starten** oder eine Datei hochladen. Während der Aufnahme pulsiert der Orbit. Darüber läuft der Mitschnitt hoch:
+2. **Aufnahme starten** oder eine Datei hochladen. Während der Aufnahme atmen mehrere durchsichtige Formen. Darüber läuft der Mitschnitt hoch:
    links die Rohfassung, in der Mitte die Kodierung der ersten Iteration, rechts je Kategorie eine Zusammenfassung, die sich
    laufend aktualisiert. „Erkennung“ zeigt, wie sicher Whisper zuletzt war.
    „Verkleinern“ macht die übrige App während der Aufnahme bedienbar.
@@ -36,6 +36,9 @@ anderen Rechner aus nutzt, braucht also HTTPS davor.
 4. **Prüfen**: Jede Aussage hat eine Zeitmarke. Ein Klick darauf öffnet die Stelle in der Rohfassung.
 5. **Exportieren** als HTML (zum Lesen und Weitergeben) oder JSON (zum Weiterverarbeiten). Beide enthalten Protokoll,
    Kategoriensystem, beide Iterationen und die Rohfassung.
+
+Löschen geht über den Papierkorb in der Liste oder in der Ansicht rechts, jeweils nach einer Rückfrage. Danach sind Aufnahme,
+Rohfassung, Kodierungen und Protokoll endgültig weg.
 
 ## Kodierung nach Mayring
 
@@ -216,8 +219,8 @@ Lokal prüfen: `helm lint charts/emunutesf14 -f charts/emunutesf14/values-prod.y
 
 ## Aussehen anpassen
 
-Farben, Schriften und Abstände stehen in `app/static/css/theme.css`, die Farben des Orbits dort unter `--orb-…`.
-Form und Tempo des Orbits stehen am Anfang von `app/static/js/orb.js`.
+Farben, Schriften und Abstände stehen in `app/static/css/theme.css`, die Farben der Aufnahme-Ansicht dort unter `--orb-…` und `--nebula-…`.
+Die drei atmenden Formen haben die Farben `--orb-1` bis `--orb-3`. Größen, Drehung und Atem stehen am Anfang von `app/static/js/orb.js`.
 
 ## Versionsnummer, Release Notes und SBOM
 

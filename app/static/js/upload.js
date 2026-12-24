@@ -8,8 +8,8 @@ const failed = new Map();   // Nummer -> { file, fields, message }
 let seq = 0;
 let uploading = "";
 
-/** Liste neu laden; mit Kennung diese Besprechung anzeigen, mit null keine. */
-export const changed = (id) => document.dispatchEvent(new CustomEvent("meetings-changed", { detail: id }));
+/** Liste neu laden; mit Kennung diese Besprechung anzeigen, mit null keine, ohne Angabe bleibt die Ansicht, wie sie ist. */
+export const changed = (id) => document.dispatchEvent(new CustomEvent("meetings-changed", { detail: { id } }));
 export const hasUnsaved = () => failed.size > 0 || uploading !== "";
 
 export function localDate() {

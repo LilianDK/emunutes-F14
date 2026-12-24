@@ -64,11 +64,15 @@
   --pattern-size: 320px 340px; /* Größe einer Kachel des Hintergrundmusters */
 
   /* Orbit während der Aufnahme (hell und dunkel gleich) */
-  --orb-hot: 140, 212, 255;        /* Hellblau: Bahnen, Lichtpunkte, Kern (R, G, B) */
-  --orb-mid: 186, 140, 255;        /* Lila: Bahnen, Lichtpunkte, Kern */
-  --orb-deep: 112, 96, 240;        /* Blauviolett: großer Schein um den Orbit */
-  --orb-core: 252, 248, 255;       /* helle Mitte des Kerns */
-  --orb-bg: radial-gradient(circle at 50% 42%, #33296f, #211a4d 70%);   /* Fläche hinter dem Orbit */
+  --orb-hot: 140, 212, 255;        /* Hellblau: Bedienelemente (R, G, B) */
+  --orb-mid: 186, 140, 255;        /* Lila: Linien */
+  --orb-1: 192, 108, 255;          /* die drei atmenden Formen: Lila */
+  --orb-2: 124, 120, 255;          /* Blauviolett */
+  --orb-3: 72, 172, 255;           /* Blau */
+  --orb-bg: #1b1546;               /* Weltall: Grundton */
+  --nebula-1: 96, 74, 190;         /* Nebel: Lila */
+  --nebula-2: 62, 104, 200;        /* Nebel: Blau */
+  --nebula-3: 214, 120, 190;       /* Nebel: etwas Rosa */
   --orb-text: #f5f2ff;
   --orb-muted: #c6bbf5;
   --rec: #e5484d;                 /* Aufnahmepunkt */
@@ -113,6 +117,8 @@
 
   --warn: #c58a00;            /* Warnungen */
   --mark: rgba(255, 170, 50, 0.28);  /* angesprungene Stelle im Transkript */
+  --danger: #c62f36;                 /* Löschen: Fläche */
+  --danger-text: #b4262d;            /* Löschen: Schrift und Symbol */
 }
 
 /* ---------- 6. Farben dunkel ---------- */
@@ -146,5 +152,7 @@
 
   --warn: #e0a526;
   --mark: rgba(255, 170, 50, 0.28);  /* angesprungene Stelle im Transkript */
+  --danger: #c62f36;
+  --danger-text: #ff9a9e;
   --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }

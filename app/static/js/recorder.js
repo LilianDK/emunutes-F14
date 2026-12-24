@@ -3,11 +3,13 @@
 // zusammenhängende Aufnahme: zum Anhören und als Ersatz, falls der Server unterwegs ausfällt.
 import { $, errorHtml, timecode } from "./dom.js";
 import { api } from "./api.js";
+import { breatheIcon } from "./favicon.js";
 import { startLog } from "./livelog.js";
 import { createOrb } from "./orb.js";
 import { selectedProfile } from "./profiles.js";
 import { Segmenter, toWav } from "./segmenter.js";
 import { PartSender } from "./sender.js";
+import { showSpace } from "./space.js";
 import { state } from "./state.js";
 import { changed, hasUnsaved, readFields, send, setUploading } from "./upload.js";
 
@@ -114,6 +116,8 @@ async function start() {
   $("recorder-pause").textContent = "Pause";
   $("recorder-size").textContent = "Verkleinern";
   $("recorder-stop").focus();
+  showSpace($("space"));
+  s.icon = breatheIcon(() => !s.since);
   s.orb = createOrb($("orb"), () => (s.since ? level(s) : 0), () => !s.since);
   s.log = startLog(selectedProfile(), () => s.sender.id, (live) => { s.live = live; });
   s.timer = setInterval(tick, 100);
@@ -147,6 +151,7 @@ function stop(discard) {
 function close(s) {
   clearInterval(s.timer);
   s.orb.stop();
+  s.icon.stop();
   s.log.stop();
   s.since = null;
   s.stream.getTracks().forEach((t) => t.stop());
