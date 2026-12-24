@@ -5,7 +5,7 @@ const NEBULA = [240, 150];                       // klein genügt, vergrößert 
 const STARS = [[900, 0.5, 0.5], [130, 0.75, 0.65], [26, 1.1, 0.75]];     // je Ebene: Anzahl bei 1440 × 900, Größe, Helligkeit
 
 /** Zufall mit festem Anfang, damit der Himmel immer gleich aussieht. */
-function randomizer(seed) {
+export function randomizer(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

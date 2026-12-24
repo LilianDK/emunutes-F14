@@ -66,10 +66,16 @@
   /* Orbit während der Aufnahme (hell und dunkel gleich) */
   --orb-hot: 140, 212, 255;        /* Hellblau: Bedienelemente (R, G, B) */
   --orb-mid: 186, 140, 255;        /* Lila: Linien */
-  --orb-1: 192, 108, 255;          /* die drei atmenden Formen: Lila */
-  --orb-2: 124, 120, 255;          /* Blauviolett */
-  --orb-3: 72, 172, 255;           /* Blau */
-  --orb-bg: #1b1546;               /* Weltall: Grundton */
+  --orb-1: 122, 72, 178;           /* gemalter Himmel der drei atmenden Formen: Lila */
+  --orb-2: 34, 62, 168;            /* Ultramarin, die vorderste Form */
+  --orb-3: 40, 122, 186;           /* Blaugrün */
+  --orb-cloud-light: 255, 238, 176;   /* Wolken: Licht, Pfirsich, Rosa, Flieder, ferne Wolken */
+  --orb-cloud-peach: 255, 190, 150;
+  --orb-cloud-pink: 240, 132, 170;
+  --orb-cloud-lilac: 146, 110, 200;
+  --orb-cloud-far: 104, 152, 214;
+  --orb-gold: 255, 226, 140;       /* Funkelsterne */
+  --orb-bg: #131a4c;               /* Weltall: Grundton */
   --nebula-1: 96, 74, 190;         /* Nebel: Lila */
   --nebula-2: 62, 104, 200;        /* Nebel: Blau */
   --nebula-3: 214, 120, 190;       /* Nebel: etwas Rosa */

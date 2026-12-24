@@ -10,6 +10,10 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.3.1
+- Neuer Look für den Orbit: In den drei Schichten zieht ein gemalter Nachthimmel mit rosa, pfirsich- und goldfarbenen Wolken vorbei. Darüber liegen ein sanfter Regenbogenschimmer und kleine goldene Funkelsterne. Atmen, Wabern, Drehen und der Puls mit der Stimme bleiben
+- Hintergrund und Symbol im Browser-Tab passen dazu
+
 ### 0.3.0
 - Die Live-Kodierung arbeitet jetzt induktiv: Das Sprachmodell bildet während der Aufnahme selbst Themen aus dem Gesagten, ordnet neue Aussagen zu, legt ähnliche Themen zusammen und fasst jedes kurz zusammen. Zu jedem Thema stehen die Zahl der Textstellen und das jüngste Zitat
 - Das Kodierprofil (z. B. Beschluss, Aufgabe, Offene Frage) gilt für die zweite Iteration nach „Meeting beenden“
