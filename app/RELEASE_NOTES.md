@@ -10,6 +10,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.3.3
+- Sicherheit: Pakete für Webserver und Datei-Uploads in App und Audio-Dienst aktualisiert (FastAPI, Starlette, uvicorn, python-multipart). Damit sind 14 bekannte Schwachstellen behoben, an der Bedienung ändert sich nichts
+
 ### 0.3.2
 - App und Audio-Dienst laufen auf gehärteten Docker-Images ohne Shell und Paketmanager und immer ohne Root-Rechte
 
