@@ -16,11 +16,19 @@ Browser ──► app (FastAPI, :8766) ──► audio (FastAPI, :8001)         
 ## Start
 
 ```bash
+docker login dhi.io         # einmalig, mit kostenlosem Docker-Konto
 cp .env.example .env        # WHISPER_* und LLM_* eintragen
 docker compose up -d --build
 ```
 
 Dann http://localhost:8766 öffnen. Die Statuszeile zeigt, ob Whisper, LLM und Audio-Dienst erreichbar sind.
+
+**Gehärtete Images:** App und Audio-Dienst bauen auf [Docker Hardened Images](https://docs.docker.com/dhi/) von `dhi.io` auf.
+Sie enthalten weder Shell noch Paketmanager und laufen als Benutzer `nonroot` (65532). `docker compose exec app sh` geht
+deshalb nicht, zur Fehlersuche hilft `docker debug` oder im Cluster `kubectl debug`.
+
+**Linux ohne Docker Desktop:** In der `.env` `APP_USER=<uid>:<gid>` auf den Besitzer von `data/` setzen. Hat eine ältere Version
+dort schon Dateien als root angelegt, einmalig `sudo chown -R <uid>:<gid> data` ausführen.
 
 **Mikrofon nur über HTTPS:** Browser geben das Mikrofon nur auf `localhost` oder über HTTPS frei. Wer die App von einem
 anderen Rechner aus nutzt, braucht also HTTPS davor.
@@ -114,6 +122,9 @@ docker compose --profile ollama up -d
 docker compose exec ollama ollama pull gemma4
 ```
 
+Der Ollama-Container kommt ebenfalls von `dhi.io` und speichert Modelle im Volume `ollama-home`. Wer ihn schon vor Version 0.3.2
+genutzt hat, lädt das Modell einmal neu und kann das alte Volume `emunutes-f14_ollama` löschen.
+
 **Ollama und lange Abschnitte:** Ollama kürzt zu lange Prompts ohne Fehlermeldung. Deshalb `OLLAMA_CONTEXT_LENGTH=16384`
 setzen (im mitgelieferten Container schon eingestellt) oder `LLM_MAX_CHARS` verkleinern.
 
@@ -192,7 +203,9 @@ Tests: `(cd app && python -m pytest -q)` und `(cd audio && python -m pytest -q)`
 
 `.github/workflows/docker-hub.yml` baut bei jedem Push auf `main` die Images `<benutzer>/emunutes-f14-app` und
 `<benutzer>/emunutes-f14-audio`, lädt sie hoch und schreibt das neue Tag in die Helm-Werte. Dafür im GitHub-Repository unter
-*Settings > Secrets and variables > Actions* `DOCKERHUB_USERNAME` und `DOCKERHUB_TOKEN` anlegen.
+*Settings > Secrets and variables > Actions* `DOCKERHUB_USERNAME` und `DOCKERHUB_TOKEN` anlegen. Das Token dient auch als
+Anmeldung bei `dhi.io`. Vor dem Hochladen startet `tools/smoke.sh` jedes Image und prüft es. Für Pull Requests aus Forks
+läuft der Workflow nicht, weil sie keine Secrets bekommen.
 
 Mit fertigen Images starten:
 
@@ -248,6 +261,7 @@ app/                      Haupt-API und Oberfläche
   static/js/              je Bereich ein Modul (recorder, segmenter, orb, livelog, viewer, profiles …)
 audio/                    Microservice: Dateien umwandeln und in Abschnitte teilen
 tools/mock_ai.py          Fake-Server für Whisper und LLM
+tools/smoke.sh            prüft ein fertiges Image
 charts/emunutesf14/       Helm-Chart
 ```
 
