@@ -17,7 +17,10 @@ RUN uv venv --python /usr/bin/python3.12 .venv && uv pip install -r requirements
 
 # ffmpeg fehlt im gehärteten Image: hier installieren und nur Programm und Bibliotheken mitnehmen
 FROM dhi.io/python:3.12-debian13-dev AS ffmpeg
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
+# init-system-helpers zuerst: x11-common (über ffmpeg) ruft bei der Einrichtung update-rc.d auf, das im Image fehlt
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends init-system-helpers \
+    && apt-get install -y --no-install-recommends ffmpeg
 COPY --from=runtime / /base
 COPY collect-ffmpeg.sh /tmp/
 RUN sh /tmp/collect-ffmpeg.sh /base /out
