@@ -56,7 +56,8 @@ async def lifespan(_app: FastAPI):
     tracing.flush()
 
 
-app = FastAPI(title="emunutes-F14", version=VERSION, lifespan=lifespan)
+# FastAPIs eigenes Tracing bleibt aus: Es würde sich an Langfuse hängen und jeden Aufruf der App dort eintragen.
+app = FastAPI(title="emunutes-F14", version=VERSION, lifespan=lifespan, telemetry={"tracing": False})
 
 # Kennung des Browsers (von der Oberfläche erzeugt). Keine Anmeldung: Sie trennt nur die Daten der Browser.
 Workspace = Annotated[str, Header(alias="X-Workspace", pattern=r"^[0-9a-f]{32}$")]

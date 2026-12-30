@@ -54,7 +54,50 @@
       "version": "6.0.5"
     },
     {
-      "bom-ref": "annotated-types==0.8.0",
+      "bom-ref": "annotated-doc==0.0.7",
+      "description": "Document parameters, class attributes, return types, and variables inline, with Annotated.",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Documentation",
+          "type": "documentation",
+          "url": "https://github.com/fastapi/annotated-doc"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Issues",
+          "type": "issue-tracker",
+          "url": "https://github.com/fastapi/annotated-doc/issues"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Changelog",
+          "type": "release-notes",
+          "url": "https://github.com/fastapi/annotated-doc/release-notes.md"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Repository",
+          "type": "vcs",
+          "url": "https://github.com/fastapi/annotated-doc"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://github.com/fastapi/annotated-doc"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "annotated-doc",
+      "purl": "pkg:pypi/annotated-doc@0.0.7",
+      "type": "library",
+      "version": "0.0.7"
+    },
+    {
+      "bom-ref": "annotated-types==0.9.0",
       "description": "Reusable constraint types to use with typing.Annotated",
       "externalReferences": [
         {
@@ -82,12 +125,12 @@
         }
       ],
       "name": "annotated-types",
-      "purl": "pkg:pypi/annotated-types@0.8.0",
+      "purl": "pkg:pypi/annotated-types@0.9.0",
       "type": "library",
-      "version": "0.8.0"
+      "version": "0.9.0"
     },
     {
-      "bom-ref": "anyio==4.16.0",
+      "bom-ref": "anyio==4.17.0",
       "description": "High-level concurrency and networking framework on top of asyncio or Trio",
       "externalReferences": [
         {
@@ -120,9 +163,9 @@
         }
       ],
       "name": "anyio",
-      "purl": "pkg:pypi/anyio@4.16.0",
+      "purl": "pkg:pypi/anyio@4.17.0",
       "type": "library",
-      "version": "4.16.0"
+      "version": "4.17.0"
     },
     {
       "bom-ref": "click==8.5.1",
@@ -168,7 +211,7 @@
       "version": "8.5.1"
     },
     {
-      "bom-ref": "fastapi==0.115.6",
+      "bom-ref": "fastapi==0.168.4",
       "description": "FastAPI framework, high performance, easy to learn, fast to code, ready for production",
       "externalReferences": [
         {
@@ -206,9 +249,9 @@
         }
       ],
       "name": "fastapi",
-      "purl": "pkg:pypi/fastapi@0.115.6",
+      "purl": "pkg:pypi/fastapi@0.168.4",
       "type": "library",
-      "version": "0.115.6"
+      "version": "0.168.4"
     },
     {
       "bom-ref": "h11==0.16.0",
@@ -288,6 +331,34 @@
       "purl": "pkg:pypi/idna@3.22",
       "type": "library",
       "version": "3.22"
+    },
+    {
+      "bom-ref": "opentelemetry-api==1.46.2",
+      "description": "OpenTelemetry Python API",
+      "externalReferences": [
+        {
+          "comment": "from packaging metadata Project-URL: Repository",
+          "type": "vcs",
+          "url": "https://github.com/open-telemetry/opentelemetry-python"
+        },
+        {
+          "comment": "from packaging metadata Project-URL: Homepage",
+          "type": "website",
+          "url": "https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "acknowledgement": "declared",
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "opentelemetry-api",
+      "purl": "pkg:pypi/opentelemetry-api@1.46.2",
+      "type": "library",
+      "version": "1.46.2"
     },
     {
       "bom-ref": "pip==26.3.1",
@@ -409,7 +480,7 @@
       "version": "2.50.5"
     },
     {
-      "bom-ref": "python-dotenv==1.2.4",
+      "bom-ref": "python-dotenv==1.2.5",
       "description": "Read key-value pairs from a .env file and set them as environment variables",
       "externalReferences": [
         {
@@ -427,12 +498,12 @@
         }
       ],
       "name": "python-dotenv",
-      "purl": "pkg:pypi/python-dotenv@1.2.4",
+      "purl": "pkg:pypi/python-dotenv@1.2.5",
       "type": "library",
-      "version": "1.2.4"
+      "version": "1.2.5"
     },
     {
-      "bom-ref": "python-multipart==0.0.20",
+      "bom-ref": "python-multipart==0.0.37",
       "description": "A streaming multipart parser for Python",
       "externalReferences": [
         {
@@ -448,7 +519,7 @@
         {
           "comment": "from packaging metadata Project-URL: Changelog",
           "type": "release-notes",
-          "url": "https://github.com/Kludex/python-multipart/blob/master/CHANGELOG.md"
+          "url": "https://github.com/Kludex/python-multipart/releases"
         },
         {
           "comment": "from packaging metadata Project-URL: Homepage",
@@ -465,38 +536,38 @@
         }
       ],
       "name": "python-multipart",
-      "purl": "pkg:pypi/python-multipart@0.0.20",
+      "purl": "pkg:pypi/python-multipart@0.0.37",
       "type": "library",
-      "version": "0.0.20"
+      "version": "0.0.37"
     },
     {
-      "bom-ref": "starlette==0.41.3",
+      "bom-ref": "starlette==1.11.2",
       "description": "The little ASGI library that shines.",
       "externalReferences": [
         {
           "comment": "from packaging metadata Project-URL: Documentation",
           "type": "documentation",
-          "url": "https://www.starlette.io/"
+          "url": "https://starlette.dev/"
         },
         {
           "comment": "from packaging metadata Project-URL: Source",
           "type": "other",
-          "url": "https://github.com/encode/starlette"
+          "url": "https://github.com/Kludex/starlette"
         },
         {
           "comment": "from packaging metadata Project-URL: Funding",
           "type": "other",
-          "url": "https://github.com/sponsors/encode"
+          "url": "https://github.com/sponsors/Kludex"
         },
         {
           "comment": "from packaging metadata Project-URL: Changelog",
           "type": "release-notes",
-          "url": "https://www.starlette.io/release-notes/"
+          "url": "https://github.com/Kludex/starlette/releases"
         },
         {
           "comment": "from packaging metadata Project-URL: Homepage",
           "type": "website",
-          "url": "https://github.com/encode/starlette"
+          "url": "https://github.com/Kludex/starlette"
         }
       ],
       "licenses": [
@@ -505,18 +576,12 @@
             "acknowledgement": "declared",
             "id": "BSD-3-Clause"
           }
-        },
-        {
-          "license": {
-            "acknowledgement": "declared",
-            "name": "License :: OSI Approved :: BSD License"
-          }
         }
       ],
       "name": "starlette",
-      "purl": "pkg:pypi/starlette@0.41.3",
+      "purl": "pkg:pypi/starlette@1.11.2",
       "type": "library",
-      "version": "0.41.3"
+      "version": "1.11.2"
     },
     {
       "bom-ref": "typing-inspection==0.4.5",
@@ -605,28 +670,28 @@
       "version": "4.16.0"
     },
     {
-      "bom-ref": "uvicorn==0.34.0",
+      "bom-ref": "uvicorn==0.58.0",
       "description": "The lightning-fast ASGI server.",
       "externalReferences": [
         {
           "comment": "from packaging metadata Project-URL: Source",
           "type": "other",
-          "url": "https://github.com/encode/uvicorn"
+          "url": "https://github.com/Kludex/uvicorn"
         },
         {
           "comment": "from packaging metadata Project-URL: Funding",
           "type": "other",
-          "url": "https://github.com/sponsors/encode"
+          "url": "https://github.com/sponsors/Kludex"
         },
         {
           "comment": "from packaging metadata Project-URL: Changelog",
           "type": "release-notes",
-          "url": "https://github.com/encode/uvicorn/blob/master/CHANGELOG.md"
+          "url": "https://github.com/Kludex/uvicorn/releases"
         },
         {
           "comment": "from packaging metadata Project-URL: Homepage",
           "type": "website",
-          "url": "https://www.uvicorn.org/"
+          "url": "https://uvicorn.dev/"
         }
       ],
       "licenses": [
@@ -634,12 +699,6 @@
           "license": {
             "acknowledgement": "declared",
             "id": "BSD-3-Clause"
-          }
-        },
-        {
-          "license": {
-            "acknowledgement": "declared",
-            "name": "License :: OSI Approved :: BSD License"
           }
         }
       ],
@@ -650,9 +709,9 @@
           "value": "standard"
         }
       ],
-      "purl": "pkg:pypi/uvicorn@0.34.0",
+      "purl": "pkg:pypi/uvicorn@0.58.0",
       "type": "library",
-      "version": "0.34.0"
+      "version": "0.58.0"
     },
     {
       "bom-ref": "uvloop==0.24.0",
@@ -780,14 +839,17 @@
       "ref": "PyYAML==6.0.5"
     },
     {
-      "ref": "annotated-types==0.8.0"
+      "ref": "annotated-doc==0.0.7"
+    },
+    {
+      "ref": "annotated-types==0.9.0"
     },
     {
       "dependsOn": [
         "idna==3.22",
         "typing_extensions==4.16.0"
       ],
-      "ref": "anyio==4.16.0"
+      "ref": "anyio==4.17.0"
     },
     {
       "ref": "click==8.5.1"
@@ -795,13 +857,17 @@
     {
       "dependsOn": [
         "PyYAML==6.0.5",
+        "annotated-doc==0.0.7",
+        "anyio==4.17.0",
+        "opentelemetry-api==1.46.2",
         "pydantic==2.14.4",
-        "python-multipart==0.0.20",
-        "starlette==0.41.3",
+        "python-multipart==0.0.37",
+        "starlette==1.11.2",
+        "typing-inspection==0.4.5",
         "typing_extensions==4.16.0",
-        "uvicorn==0.34.0"
+        "uvicorn==0.58.0"
       ],
-      "ref": "fastapi==0.115.6"
+      "ref": "fastapi==0.168.4"
     },
     {
       "ref": "h11==0.16.0"
@@ -813,11 +879,17 @@
       "ref": "idna==3.22"
     },
     {
+      "dependsOn": [
+        "typing_extensions==4.16.0"
+      ],
+      "ref": "opentelemetry-api==1.46.2"
+    },
+    {
       "ref": "pip==26.3.1"
     },
     {
       "dependsOn": [
-        "annotated-types==0.8.0",
+        "annotated-types==0.9.0",
         "pydantic_core==2.50.5",
         "typing-inspection==0.4.5",
         "typing_extensions==4.16.0"
@@ -834,19 +906,20 @@
       "dependsOn": [
         "click==8.5.1"
       ],
-      "ref": "python-dotenv==1.2.4"
+      "ref": "python-dotenv==1.2.5"
     },
     {
-      "ref": "python-multipart==0.0.20"
+      "ref": "python-multipart==0.0.37"
     },
     {
       "dependsOn": [
         "PyYAML==6.0.5",
-        "anyio==4.16.0",
-        "python-multipart==0.0.20",
+        "anyio==4.17.0",
+        "opentelemetry-api==1.46.2",
+        "python-multipart==0.0.37",
         "typing_extensions==4.16.0"
       ],
-      "ref": "starlette==0.41.3"
+      "ref": "starlette==1.11.2"
     },
     {
       "dependsOn": [
@@ -863,20 +936,19 @@
         "click==8.5.1",
         "h11==0.16.0",
         "httptools==0.9.0",
-        "python-dotenv==1.2.4",
-        "typing_extensions==4.16.0",
+        "python-dotenv==1.2.5",
         "uvloop==0.24.0",
         "watchfiles==1.3.0",
         "websockets==17.4"
       ],
-      "ref": "uvicorn==0.34.0"
+      "ref": "uvicorn==0.58.0"
     },
     {
       "ref": "uvloop==0.24.0"
     },
     {
       "dependsOn": [
-        "anyio==4.16.0"
+        "anyio==4.17.0"
       ],
       "ref": "watchfiles==1.3.0"
     },
