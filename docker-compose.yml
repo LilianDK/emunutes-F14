@@ -1,3 +1,4 @@
+# Einmalig vor dem ersten Bauen: docker login dhi.io   (Docker Hardened Images, kostenloses Konto)
 name: emunutes-f14  # Docker verlangt Kleinbuchstaben
 
 services:
@@ -10,6 +11,7 @@ services:
   app:
     build: ./app
     image: ${DOCKERHUB_USER:-emunutes}/emunutes-f14-app:${TAG:-latest}
+    user: ${APP_USER:-65532:65532}   # nur unter Linux anpassen, siehe .env.example
     restart: unless-stopped
     depends_on: [audio]
     ports:
@@ -67,13 +69,13 @@ services:
   #   docker compose exec ollama ollama pull gemma4
   # Danach in der .env LLM_BASE_URL=http://ollama:11434/v1 setzen.
   ollama:
-    image: ollama/ollama:0.40.24
+    image: dhi.io/ollama:0-debian13   # mit NVIDIA-Grafikkarte: 0-debian13-cuda
     profiles: [ollama]
     restart: unless-stopped
     environment:
       OLLAMA_CONTEXT_LENGTH: "16384"   # Standard ist zu klein für längere Abschnitte
     volumes:
-      - ollama:/root/.ollama
+      - ollama-home:/home/ollama   # gehört dem Benutzer des Images (nonroot)
     # Mit NVIDIA-Grafikkarte die folgenden Zeilen einkommentieren:
     # deploy:
     #   resources:
@@ -85,4 +87,4 @@ services:
 
 volumes:
   whisper:
-  ollama:
+  ollama-home:
