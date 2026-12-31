@@ -75,3 +75,11 @@ button.icon:hover { color: var(--text); }
 .status-err { color: var(--text); font-style: italic; }
 .status-err::before { content: "⚠ "; font-style: normal; color: var(--warn); }
 .null { color: var(--muted); opacity: 0.6; }
+
+/* Hinweis "Prototyp" oben auf jeder Seite. Nach der Testphase hier und in den HTML-Dateien (class="prototype-banner") entfernen. */
+.prototype-banner {
+  padding: 6px 16px;
+  background: var(--prototype); color: var(--prototype-text);
+  font-size: var(--text-sm); font-weight: 700; line-height: 1.4; text-align: center;
+}
+@media print { .prototype-banner { display: none; } }

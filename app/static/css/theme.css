@@ -160,3 +160,6 @@
   --danger-text: #ff9a9e;
   --panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
+
+/* Hinweis "Prototyp" oben auf jeder Seite, in Hell und Dunkel gleich */
+:root { --prototype: #ffd54a; --prototype-text: #1a1a1a; }
