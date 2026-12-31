@@ -11,6 +11,10 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.5.0
+- Kodierprofile gibt es jetzt auf Deutsch und Englisch: Wer Beschreibung, Definition, Ankerbeispiel oder Kodierregel in einer Sprache ändert, überschreibt damit die andere Fassung. Das eigene LLM übersetzt im Hintergrund und holt nach, was ohne Verbindung liegen bleibt
+- Unter „Übersetzungen“ steht zu jeder Übersetzung Quelle, Richtung, Zeitpunkt, Modell und Version der Anweisung
+
 ### 0.4.0
 - Die ganze App gibt es jetzt auch auf Englisch: Der Knopf „EN“ oder „DE“ oben rechts schaltet die Sprache um, der Browser merkt sich die Wahl
 

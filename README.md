@@ -54,12 +54,25 @@ The interface is available in German and English. The button in the header shows
 The browser remembers the choice; without one, the app starts in German. Switching keeps everything that has been typed.
 
 - The switch covers the interface, the messages of the server and the release notes.
-- Transcripts, codings, minutes, profile names and everything else that people or the models wrote stay as they are.
+- Coding profiles are translated in both directions, see below. Transcripts, codings, minutes, profile names and everything else that people or the models wrote stay as they are.
 - The language of a recording is a separate setting in the form “New meeting”.
 
 German is the language in the code. The English texts are in `app/static/js/lang-en.js` (German text → English text), and
 `app/static/js/lang.js` applies them to the page. Elements with `translate="no"` are never translated.
 `app/tests/test_lang.py` fails if a text of the page or a message of the server has no English version.
+
+### Translation of the coding profiles
+
+In the coding profiles, German and English have equal rank. Whoever changes a text in one language makes it the source, and the connected LLM overwrites the other version in the background. A translation never starts another one.
+
+- **Fields:** description, definition, anchor example and coding rule. Entries of fewer than three words are the same in both languages.
+- **Not translated:** names of profiles and categories, and the system prompt, because the model has to receive exactly the wording someone wrote. Transcripts, codings and minutes reproduce the conversation and stay in its language.
+- **Without a model:** the text is saved, both languages show the original, and the form says “Übersetzung ausstehend” (translation pending). The app tries again after every save and every 5 minutes. Profiles from before this function count as German and are translated the same way.
+- **Check:** an answer that is empty, far too long or short, or that has lost a number is rejected, and the translation stays pending until the next restart or change.
+- **Lineage:** `data/translations.db` records source, translation, direction, time, model and prompt version of every translation. There is no login, so no person is recorded. The form shows the list under “Übersetzungen” (translations), the API under `GET /api/profiles/{id}/translations`. The server log contains direction, model and prompt version, but neither texts nor the ID of the browser. If a profile is deleted, its translations are deleted as well.
+- **API:** the header `X-Language: de` or `en` sets the language of the profile texts in requests and answers, without it German applies. The coding itself uses the German version.
+
+The rules and the prompt are in `app/bilingual.py`, the storage is in `app/bilingual_texts.py`, and `app/translations.py` connects both to the profiles.
 
 ## Coding following Mayring
 

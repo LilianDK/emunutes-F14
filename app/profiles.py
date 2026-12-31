@@ -4,7 +4,9 @@ Zwei Vorlagen sind immer da. Sie lassen sich anpassen und wieder zurücksetzen, 
 je Browser und liegen unter workspaces/<Kennung>/profiles.json; dort steht nur, was von den Vorlagen abweicht.
 """
 import json
+import threading
 import uuid
+from typing import Callable
 
 from pydantic import BaseModel, Field
 
@@ -51,11 +53,12 @@ TEMPLATES = {
               "categories": _AUDIT, "system_prompt": _AUDIT_PROMPT},
 }
 MAX_PROFILES = 50
+_lock = threading.RLock()   # Oberfläche und Übersetzung schreiben in dieselbe Datei
 
 
 class Profile(BaseModel):
     name: str = Field(min_length=1, max_length=60)  # Name des Kodierprofils
-    description: str = Field("", max_length=200)  # Kurzbeschreibung
+    description: str = Field("", max_length=400)  # Kurzbeschreibung, Übersetzungen sind oft länger als die 200 Zeichen des Formulars
     categories: list[Category] = Field(min_length=1, max_length=20)  # Kategorien, nach denen kodiert wird
     system_prompt: str = Field("", max_length=20000)   # leer = Standard der Vorlage
 
@@ -88,8 +91,22 @@ def get(workspace: str, profile_id: str) -> dict | None:
     return next((p for p in load_all(workspace) if p["id"] == profile_id), None)
 
 
-def save(workspace: str, profile: Profile, profile_id: str | None = None) -> dict:
-    """Ohne profile_id entsteht ein neues Profil."""
+def save(workspace: str, profile: Profile, profile_id: str | None = None, adapt: Callable[[dict], dict] = lambda p: p) -> dict:
+    """Ohne profile_id entsteht ein neues Profil. ``adapt`` bekommt das fertige Profil vor dem Schreiben (siehe translations.accept)."""
+    with _lock:
+        return _save(workspace, profile, profile_id, adapt)
+
+
+def rewrite(workspace: str, profile_id: str, new: Callable[[dict], dict]) -> None:
+    """Ein gespeichertes Profil umschreiben, wenn es noch da ist."""
+    with _lock:
+        own = _own(workspace)
+        if profile_id in own:
+            own[profile_id] = new(own[profile_id])
+            _write(workspace, own)
+
+
+def _save(workspace: str, profile: Profile, profile_id: str | None, adapt: Callable[[dict], dict]) -> dict:
     names = [c.name.lower() for c in profile.categories]
     keys = [c.key for c in profile.categories if c.key]
     if len(set(names)) < len(names) or len(set(keys)) < len(keys):
@@ -102,17 +119,18 @@ def save(workspace: str, profile: Profile, profile_id: str | None = None) -> dic
     own = _own(workspace)
     profile_id = profile_id or uuid.uuid4().hex
     default = TEMPLATES.get(profile_id, TEMPLATES[STANDARD])["system_prompt"]
-    own[profile_id] = {"id": profile_id, "name": profile.name.strip(), "description": profile.description.strip(),
-                       "categories": with_keys(profile.categories), "system_prompt": profile.system_prompt.strip() or default}
+    own[profile_id] = adapt({"id": profile_id, "name": profile.name.strip(), "description": profile.description.strip(),
+                       "categories": with_keys(profile.categories), "system_prompt": profile.system_prompt.strip() or default})
     _write(workspace, own)
     return get(workspace, profile_id)
 
 
 def remove(workspace: str, profile_id: str) -> bool:
     """Eigenes Profil löschen oder angepasste Vorlage zurücksetzen."""
-    own = _own(workspace)
-    if profile_id not in own:
-        return False
-    del own[profile_id]
-    _write(workspace, own)
-    return True
+    with _lock:
+        own = _own(workspace)
+        if profile_id not in own:
+            return False
+        del own[profile_id]
+        _write(workspace, own)
+        return True

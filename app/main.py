@@ -10,6 +10,7 @@ Aufbau:
   connection.py    Verbindung zu Whisper und LLM aus der .env, Verbindungstest, Fehlertexte
   storage.py       Besprechungen je Browser
   profiles.py      Kodierprofile (Kategorien und System-Prompt)
+  translations.py  Kodierprofile in zwei Sprachen (bilingual.py, bilingual_texts.py)
   categories.py    Kategorien: Standardsatz, Prüfung
   export.py        HTML und JSON
   static/          Oberfläche (Aussehen: static/css/theme.css)
@@ -38,6 +39,8 @@ import pipeline
 import profiles
 import storage
 import tracing
+import translations
+from bilingual import language
 from categories import FORMS
 
 HERE = Path(__file__).parent
@@ -52,7 +55,9 @@ PART_MAX_BYTES = 4 * 1024 * 1024   # eine Minute WAV sind knapp 2 MB
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     pipeline.startup()
+    translations.start()
     yield
+    translations.worker.stop()
     await pipeline.shutdown()
     tracing.flush()
 
@@ -62,6 +67,8 @@ app = FastAPI(title="emunutes-F14", version=VERSION, lifespan=lifespan, telemetr
 
 # Kennung des Browsers (von der Oberfläche erzeugt). Keine Anmeldung: Sie trennt nur die Daten der Browser.
 Workspace = Annotated[str, Header(alias="X-Workspace", pattern=r"^[0-9a-f]{32}$")]
+# Sprache der Texte in Anfrage und Antwort: de oder en, ohne Angabe Deutsch
+Language = Annotated[str | None, Header(alias="X-Language")]
 MeetingId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{32}$")]
 
 
@@ -93,23 +100,40 @@ async def profile_error(_request, exc):
 
 
 @app.get("/api/profiles")
-def get_profiles(workspace: Workspace):
-    return {"profiles": profiles.load_all(workspace), "forms": FORMS}
+def get_profiles(workspace: Workspace, lang: Language = None):
+    return {"profiles": [translations.shown(workspace, p, language(lang)) for p in profiles.load_all(workspace)], "forms": FORMS}
+
+
+def _save_profile(workspace: str, body: profiles.Profile, lang: str, before: dict | None = None) -> dict:
+    saved = profiles.save(workspace, body, before and before["id"], lambda new: translations.accept(workspace, new, before, lang))
+    translations.worker.wake()
+    return translations.shown(workspace, saved, lang)
 
 
 @app.post("/api/profiles", status_code=201)
-async def create_profile(body: profiles.Profile, workspace: Workspace):
-    return profiles.save(workspace, body)
+def create_profile(body: profiles.Profile, workspace: Workspace, lang: Language = None):
+    return _save_profile(workspace, body, language(lang))
 
 
 ProfileId = Annotated[str, PathParam(pattern=r"^[a-z0-9]{1,32}$")]
 
 
-@app.put("/api/profiles/{profile_id}")
-async def update_profile(profile_id: ProfileId, body: profiles.Profile, workspace: Workspace):
-    if not profiles.get(workspace, profile_id):
+def _profile(workspace: str, profile_id: str) -> dict:
+    profile = profiles.get(workspace, profile_id)
+    if not profile:
         raise HTTPException(404, "Profil nicht gefunden.")
-    return profiles.save(workspace, body, profile_id)
+    return profile
+
+
+@app.put("/api/profiles/{profile_id}")
+def update_profile(profile_id: ProfileId, body: profiles.Profile, workspace: Workspace, lang: Language = None):
+    return _save_profile(workspace, body, language(lang), _profile(workspace, profile_id))
+
+
+@app.get("/api/profiles/{profile_id}/translations")
+def get_translations(profile_id: ProfileId, workspace: Workspace):
+    """Herkunft der Übersetzungen: Quelle, Übersetzung, Richtung, Zeit, Modell und Version der Anweisung."""
+    return translations.lineage(workspace, _profile(workspace, profile_id))
 
 
 @app.delete("/api/profiles/{profile_id}", status_code=204)

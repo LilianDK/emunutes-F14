@@ -109,6 +109,7 @@
         <p class="hint">Ein Kodierprofil legt fest, wonach das Gespräch nach „Meeting beenden“ ausgewertet wird. Die Themen während der Aufnahme bildet das LLM frei aus dem Gesagten. Jede Kategorie hat nach Mayring eine Definition, ein Ankerbeispiel und eine Kodierregel. Die Vorlagen lassen sich anpassen, eigene Profile kommen dazu. Profile gelten für diesen Browser.</p>
         <div id="profile-form">
           <label><span class="field-name">Profil bearbeiten</span><select id="p-select" class="input"></select></label>
+          <p id="p-language" class="hint"></p>
           <div class="fields profile-names">
             <label><span class="field-name">Name</span><input id="p-name" class="input" maxlength="60"></label>
             <label><span class="field-name">Beschreibung</span><input id="p-description" class="input" maxlength="200"></label>
@@ -120,6 +121,7 @@
           <p class="hint">Allgemeine Anweisungen an das LLM, z. B. Sprache oder Ausführlichkeit. Kategorien und Antwortformat ergänzt die App selbst. Leer gilt der Standard.</p>
           <textarea id="p-prompt" class="input mono prompt-text" rows="8" maxlength="20000" spellcheck="false" aria-label="System-Prompt"></textarea>
         </div>
+        <div id="p-translations" hidden></div>
         <div id="profile-msg" class="msg" role="status"></div>
         <div class="panel-foot">
           <button id="p-remove" class="ghost" type="button" hidden></button>

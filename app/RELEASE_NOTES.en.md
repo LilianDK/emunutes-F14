@@ -8,6 +8,10 @@ emunutes-F14 transcribes conversations, codes them using Mayring's qualitative c
 
 ## Versions
 
+### 0.5.0
+- Coding profiles are now available in German and English: whoever changes a description, definition, anchor example or coding rule in one language overwrites the other version. Your own LLM translates in the background and catches up on what is left over without a connection
+- Under “Translations”, every translation is listed with source, direction, time, model and prompt version
+
 ### 0.4.0
 - The whole app is now available in English as well: the button “EN” or “DE” at the top right switches the language, and the browser remembers the choice
 
