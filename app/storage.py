@@ -47,27 +47,43 @@ def now() -> str:
 
 def new_meeting(**fields) -> dict:
     return {
-        "id": uuid.uuid4().hex, "created": now(), "updated": now(),
-        "title": "", "date": "", "participants": "", "terms": "", "language": "de", "filename": None, "profile": "",
-        "status": "wartet", "progress": None, "error": None, "notes": [],
+        "id": uuid.uuid4().hex,  # Kennung der Besprechung
+        "created": now(),       # Zeitpunkt, zu dem sie angelegt wurde
+        "updated": now(),       # Zeitpunkt der letzten Änderung
+        "title": "",            # Titel der Besprechung
+        "date": "",             # Datum der Besprechung
+        "participants": "",     # Teilnehmende
+        "terms": "",            # Fachbegriffe und Namen, die richtig geschrieben werden sollen
+        "language": "de",       # gesprochene Sprache
+        "filename": None,       # Name der hochgeladenen Aufnahme
+        "profile": "",          # Kennung des Kodierprofils
+        "status": "wartet",     # Stand der Verarbeitung
+        "progress": None,       # Fortschritt des laufenden Schritts
+        "error": None,          # Fehlermeldung, wenn die Verarbeitung abgebrochen ist
+        "notes": [],            # Hinweise zur Verarbeitung
         "parts": [],            # Abschnitte der Aufnahme: {"start", "duration", "silent"}
         "parts_done": 0,        # so viele davon sind transkribiert
         "complete": False,      # alle Abschnitte sind da
         "live_error": None,     # Störung der Transkription während der Aufnahme
         "coding_error": None,   # warum die erste Iteration gerade nicht weiterkommt
         "empty": False,         # im zuletzt kodierten Abschnitt gab es keine inhaltliche Aussage
-        "whisper_model": None,
+        "whisper_model": None,  # Modell, mit dem transkribiert wurde
         "transcript": [],       # Rohfassung in Absätzen: {"start", "end", "text", "quality"}
         "coded": 0,             # so viele Absätze hat die erste Iteration schon kodiert
         "iterations": [],       # Kodierungen: [erste, zweite], siehe iteration()
-        "minutes": None, **fields,
+        "minutes": None,        # fertiges Protokoll
+        **fields,
     }
 
 
 def iteration(number: int, profile: dict, model: str, codings: list[dict]) -> dict:
     """Jede Iteration behält das Kodierprofil, mit dem sie entstanden ist, auch wenn es später geändert wird."""
     kept = {k: profile[k] for k in ("id", "name", "categories", "system_prompt")}
-    return {"number": number, "created": now(), "llm_model": model, "profile": kept, "codings": codings,
+    return {"number": number,    # 1 = erste Iteration, 2 = zweite
+            "created": now(),    # Zeitpunkt, zu dem die Kodierung entstand
+            "llm_model": model,  # Sprachmodell, das kodiert hat
+            "profile": kept,     # Kodierprofil in der Fassung, die dafür galt
+            "codings": codings,  # Aussagen mit Kategorie und Stelle im Transkript
             # Die erste Iteration bildet Themen (siehe llm/themes.py), die zweite fasst je Kategorie zusammen (llm.summarize())
             **({"themes": []} if number == 1 else {"summaries": []})}
 

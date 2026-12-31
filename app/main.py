@@ -133,12 +133,12 @@ def list_meetings(workspace: Workspace):
 
 class MeetingFields(BaseModel):
     """Angaben zur Besprechung."""
-    title: str = Field("", max_length=200)
-    date: str = Field("", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
-    participants: str = Field("", max_length=1000)
-    terms: str = Field("", max_length=1000)
-    language: Literal["", "de", "en"] = "de"
-    profile: str = Field(profiles.STANDARD, pattern=r"^[a-z0-9]{1,32}$")
+    title: str = Field("", max_length=200)  # Titel der Besprechung, leer = die KI vergibt einen
+    date: str = Field("", pattern=r"^(\d{4}-\d{2}-\d{2})?$")  # Datum als JJJJ-MM-TT, leer = heute
+    participants: str = Field("", max_length=1000)  # Teilnehmende
+    terms: str = Field("", max_length=1000)  # Namen und Fachbegriffe, die Whisper als Hinweis bekommt
+    language: Literal["", "de", "en"] = "de"  # Sprache der Aufnahme, leer = automatisch erkennen
+    profile: str = Field(profiles.STANDARD, pattern=r"^[a-z0-9]{1,32}$")  # Kennung des Kodierprofils
 
     def values(self) -> dict:
         values = {k: getattr(self, k).strip() for k in MeetingFields.model_fields}
@@ -150,7 +150,7 @@ class MeetingFields(BaseModel):
 
 
 class Upload(MeetingFields):
-    file: UploadFile
+    file: UploadFile  # hochgeladene Aufnahme
 
 
 # Alle ändernden Endpunkte sind async: Sie laufen dann nacheinander mit der Verarbeitung statt gleichzeitig in Threads.
@@ -187,7 +187,7 @@ async def delete_meeting(meeting_id: MeetingId, workspace: Workspace):
 
 
 class Process(BaseModel):
-    profile: str = Field(pattern=r"^[a-z0-9]{1,32}$")
+    profile: str = Field(pattern=r"^[a-z0-9]{1,32}$")  # Kennung des Kodierprofils
 
 
 @app.post("/api/meetings/{meeting_id}/process", status_code=202)
@@ -248,7 +248,7 @@ def live(meeting_id: MeetingId, workspace: Workspace, paragraphs: int = Query(0,
 
 
 class Finish(MeetingFields):
-    parts: int = Field(ge=0)
+    parts: int = Field(ge=0)  # so viele Abschnitte hat der Browser geschickt
 
 
 @app.post("/api/recordings/{meeting_id}/finish", status_code=202)

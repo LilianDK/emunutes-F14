@@ -35,11 +35,11 @@ DEFAULT = [
 
 class Category(BaseModel):
     key: str = Field("", pattern=r"^[a-z0-9_]{0,40}$")   # bleibt beim Umbenennen gleich, leer = neu
-    name: str = Field(min_length=1, max_length=40)
-    form: Literal["liste", "aufgaben", "themen"] = "liste"
-    definition: str = Field(min_length=1, max_length=500)
-    example: str = Field("", max_length=500)
-    rule: str = Field("", max_length=500)
+    name: str = Field(min_length=1, max_length=40)  # Name der Kategorie
+    form: Literal["liste", "aufgaben", "themen"] = "liste"  # wie die Kategorie im Protokoll erscheint, siehe FORMS
+    definition: str = Field(min_length=1, max_length=500)  # was unter die Kategorie fällt
+    example: str = Field("", max_length=500)  # Ankerbeispiel: typische Aussage
+    rule: str = Field("", max_length=500)  # Kodierregel: Abgrenzung zu anderen Kategorien
 
     @field_validator("name", "definition", "example", "rule", mode="before")
     @classmethod

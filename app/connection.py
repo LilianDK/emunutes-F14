@@ -14,10 +14,10 @@ class Connection:
     """Ausschließlich aus der .env bzw. den Umgebungsvariablen (im Cluster: ConfigMap/Secret)."""
     label: str          # Name in Meldungen
     prefix: str         # Anfang der Umgebungsvariablen: WHISPER oder LLM
-    base_url: str
-    model: str
-    api_key: str = ""
-    verify_tls: bool = True
+    base_url: str  # Adresse des Servers
+    model: str  # Name des Modells
+    api_key: str = ""  # Schlüssel für den Zugang, leer = ohne
+    verify_tls: bool = True  # Zertifikat des Servers prüfen
 
     def headers(self) -> dict:
         return api_key.headers(self.api_key, f"{self.prefix}_API_KEY")

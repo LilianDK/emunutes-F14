@@ -54,9 +54,9 @@ MAX_PROFILES = 50
 
 
 class Profile(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    description: str = Field("", max_length=200)
-    categories: list[Category] = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=60)  # Name des Kodierprofils
+    description: str = Field("", max_length=200)  # Kurzbeschreibung
+    categories: list[Category] = Field(min_length=1, max_length=20)  # Kategorien, nach denen kodiert wird
     system_prompt: str = Field("", max_length=20000)   # leer = Standard der Vorlage
 
 
