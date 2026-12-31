@@ -26,6 +26,8 @@
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/recorder.css">
+  <script src="js/lang-en.js"></script>
+  <script src="js/lang.js" data-key="emunutes-language"></script>
 </head>
 <body>
 <div class="prototype-banner" role="note">DIES IST EIN PROTOTYP UND KEINE VOLLWERTIGE ANWENDUNG. GEGENWÄRTIG FÜHREN WIR GERADE NUTZERZENTRIERTE TESTS DURCH.</div>
@@ -37,6 +39,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 7.2 V11.6 M8 4.6 V4.7"/></svg>
     </button></span>
   </div>
+  <button class="ghost" type="button" data-lang-switch translate="no">EN</button>
   <button id="theme-toggle" class="ghost" type="button" aria-label="Farbmodus wechseln"></button>
 </header>
 
@@ -106,6 +109,7 @@
         <p class="hint">Ein Kodierprofil legt fest, wonach das Gespräch nach „Meeting beenden“ ausgewertet wird. Die Themen während der Aufnahme bildet das LLM frei aus dem Gesagten. Jede Kategorie hat nach Mayring eine Definition, ein Ankerbeispiel und eine Kodierregel. Die Vorlagen lassen sich anpassen, eigene Profile kommen dazu. Profile gelten für diesen Browser.</p>
         <div id="profile-form">
           <label><span class="field-name">Profil bearbeiten</span><select id="p-select" class="input"></select></label>
+          <p id="p-language" class="hint"></p>
           <div class="fields profile-names">
             <label><span class="field-name">Name</span><input id="p-name" class="input" maxlength="60"></label>
             <label><span class="field-name">Beschreibung</span><input id="p-description" class="input" maxlength="200"></label>
@@ -117,6 +121,7 @@
           <p class="hint">Allgemeine Anweisungen an das LLM, z. B. Sprache oder Ausführlichkeit. Kategorien und Antwortformat ergänzt die App selbst. Leer gilt der Standard.</p>
           <textarea id="p-prompt" class="input mono prompt-text" rows="8" maxlength="20000" spellcheck="false" aria-label="System-Prompt"></textarea>
         </div>
+        <div id="p-translations" hidden></div>
         <div id="profile-msg" class="msg" role="status"></div>
         <div class="panel-foot">
           <button id="p-remove" class="ghost" type="button" hidden></button>

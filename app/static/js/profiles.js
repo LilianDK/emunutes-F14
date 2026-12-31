@@ -1,12 +1,14 @@
 // Kodierprofile: auswählen, Kategorien und System-Prompt anpassen, eigene Profile anlegen
 import { $, errorHtml, esc, settings } from "./dom.js";
 import { api } from "./api.js";
+import { showTranslations } from "./translations.js";
 
 let profiles = [];
 let forms = {};
 let edited = "standard";   // Profil im Bearbeitungsbereich
 let categories = [];       // Kategorien im Formular
 let dirty = false;
+let language = "de";       // Sprache der Texte im Formular: Umschalten ändert ungespeicherte Eingaben nicht
 
 const byId = (id) => profiles.find((p) => p.id === id);
 export const allProfiles = () => profiles;
@@ -49,6 +51,10 @@ function renderForm() {
   renderCategories();
   $("p-remove").hidden = p.state === "template";
   $("p-remove").textContent = p.state === "own" ? "Profil löschen" : "Auf Vorlage zurücksetzen";
+  $("p-language").textContent = language === "en"
+    ? "Die Texte dieses Formulars sind englisch. Was Sie ändern, wird ins Deutsche übersetzt und ersetzt dort die bisherige Fassung."
+    : "Die Texte dieses Formulars sind deutsch. Was Sie ändern, wird ins Englische übersetzt und ersetzt dort die bisherige Fassung.";
+  showTranslations($("p-translations"), () => api.getTranslations(p.id));
 }
 
 function renderSelect(wanted) {
@@ -59,7 +65,8 @@ function renderSelect(wanted) {
 }
 
 async function reload(selected = $("m-profile").value) {
-  ({ profiles, forms } = await api.getProfiles());
+  language = Lang.current;
+  ({ profiles, forms } = await api.getProfiles(language));
   if (!byId(edited)) edited = "standard";
   renderSelect(selected);
   renderForm();
@@ -82,7 +89,7 @@ async function save(asNew) {
   if (problem) { message(errorHtml(problem)); return; }
   try {
     if (asNew) p.categories = p.categories.map((c) => ({ ...c }));
-    const saved = asNew ? await api.createProfile(p) : await api.updateProfile(edited, p);
+    const saved = asNew ? await api.createProfile(p, language) : await api.updateProfile(edited, p, language);
     edited = saved.id;
     await reload(asNew ? saved.id : undefined);
     if (asNew) settings.set("profile", saved.id);
@@ -93,10 +100,10 @@ async function save(asNew) {
 async function remove(e) {
   const button = e.currentTarget;
   if (!button.dataset.sure) {   // zweiter Klick bestätigt
-    const text = button.textContent;
+    const text = Lang.source(button);   // deutsch, auch wenn gerade der englische Text dasteht
     button.dataset.sure = "1";
     button.textContent = "Wirklich?";
-    setTimeout(() => { delete button.dataset.sure; if (button.textContent === "Wirklich?") button.textContent = text; }, 4000);
+    setTimeout(() => { delete button.dataset.sure; if (Lang.source(button) === "Wirklich?") button.textContent = text; }, 4000);
     return;
   }
   delete button.dataset.sure;
@@ -147,6 +154,7 @@ export async function initProfiles() {
   $("p-save-new").addEventListener("click", () => save(true));
   $("p-cancel").addEventListener("click", () => { renderForm(); message(""); });
   $("p-remove").addEventListener("click", remove);
+  document.addEventListener("lang:change", () => { if (!dirty) reload().catch((err) => message(errorHtml(err.message))); });
   try {
     edited = settings.get("profile") || "standard";
     await reload(edited);

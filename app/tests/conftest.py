@@ -51,6 +51,8 @@ def data_dir(tmp_path, monkeypatch):
     async def no_wait(_seconds):
         pass
     monkeypatch.setattr(pipeline.asyncio, "sleep", no_wait)
+    import translations
+    monkeypatch.setattr(translations.worker, "start", lambda: None)   # Tests rufen run_once() selbst auf
     return tmp_path
 
 

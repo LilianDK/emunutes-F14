@@ -23,6 +23,7 @@ async function call(path, options = {}) {
   throw Object.assign(error, { status: r.status });
 }
 const request = async (path, options) => (await call(path, options)).json();
+const inLanguage = (lang, options = {}) => ({ ...options, headers: { ...options.headers, "X-Language": lang } });
 const json = (method, data) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
 
 /** Upload mit Fortschritt; fetch kann das nicht. */
@@ -54,10 +55,12 @@ async function file(path) {
 
 export const api = {
   health: () => request("api/health"),
-  releaseNotes: () => request("api/release-notes"),
-  getProfiles: () => request("api/profiles"),
-  createProfile: (profile) => request("api/profiles", json("POST", profile)),
-  updateProfile: (id, profile) => request(`api/profiles/${id}`, json("PUT", profile)),
+  releaseNotes: (lang) => request(`api/release-notes?lang=${lang}`),
+  // Texte der Kodierprofile kommen und gehen in der Sprache des Formulars
+  getProfiles: (lang) => request("api/profiles", inLanguage(lang)),
+  createProfile: (profile, lang) => request("api/profiles", inLanguage(lang, json("POST", profile))),
+  updateProfile: (id, profile, lang) => request(`api/profiles/${id}`, inLanguage(lang, json("PUT", profile))),
+  getTranslations: (id) => request(`api/profiles/${id}/translations`),
   deleteProfile: (id) => call(`api/profiles/${id}`, { method: "DELETE" }),
   listMeetings: () => request("api/meetings"),
   getMeeting: (id) => request(`api/meetings/${id}`),

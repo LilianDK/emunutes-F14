@@ -40,6 +40,7 @@
 .notes-body li { margin: 2px 0; line-height: 1.5; }
 .topbar button.ghost { color: var(--topbar-text); border-color: rgba(255, 255, 255, 0.25); }
 .topbar button.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.topbar [data-lang-switch] { margin-left: auto; margin-right: var(--space-2); }
 
 /* ---------- Zwei Spalten: links Arbeit, rechts Protokoll ---------- */
 .layout {

@@ -26,9 +26,9 @@ function minutesHtml(m) {
     `<tr><td>${esc(t.text)}${time(t.zeit)}</td><td>${esc(t.verantwortlich) || open}</td><td>${esc(t.frist) || open}</td></tr>`).join("")}</tbody></table></div>`;
   const plain = (items) => list(items, (i) => esc(i.text) + time(i.zeit));
   const last = m.iterations.at(-1);
-  return `<h2>Zusammenfassung</h2><p>${esc(p.zusammenfassung)}</p>`
+  return `<h2>Zusammenfassung</h2><p translate="no">${esc(p.zusammenfassung)}</p>`
     + p.listen.map((l) => section(esc(l.titel), l.eintraege, l.form === "aufgaben" ? tasks : plain)).join("")
-    + section("Themen", p.themen, (items) => items.map((t) => `<h3>${esc(t.titel)}</h3>${plain(t.punkte)}`).join(""))
+    + section("Themen", p.themen, (items) => items.map((t) => `<h3 translate="no">${esc(t.titel)}</h3>${plain(t.punkte)}`).join(""))
     + `<p class="facts">Whisper: ${esc(m.whisper_model)} · LLM: ${esc(last.llm_model)} · Kodierprofil: ${esc(last.profile.name)}. Bitte vor der Weitergabe prüfen.</p>`;
 }
 
@@ -43,7 +43,7 @@ function summariesHtml(it) {
   const summaries = it?.themes ? it.themes.map((t) => ({ kategorie: t.key, text: t.text })) : it?.summaries;
   if (!summaries?.length) return "";
   return `<section class="summaries"><h3 class="label">${it.themes ? "Themen im Gespräch" : "Je Kategorie zusammengefasst"}</h3>${summaries.map((s) =>
-    `<div>${codingTag(it, s.kategorie)}<p>${esc(s.text)}</p></div>`).join("")}</section>`;
+    `<div>${codingTag(it, s.kategorie)}<p translate="no">${esc(s.text)}</p></div>`).join("")}</section>`;
 }
 
 /** Rohfassung links, die Kodierung derselben Stelle rechts daneben. */
@@ -58,7 +58,7 @@ function sourceHtml(m) {
     const start = Math.floor(p.start);
     const own = seen.has(start) ? [] : codings.filter((k) => k.zeit === start);
     seen.add(start);
-    return `<div class="row" data-start="${start}"><div><button class="time" type="button" data-play="${p.start}">${timecode(p.start)}</button> ${esc(p.text)}
+    return `<div class="row" data-start="${start}"><div><button class="time" type="button" data-play="${p.start}">${timecode(p.start)}</button> <span translate="no">${esc(p.text)}</span>
       ${p.quality === "schwach" ? '<span class="sub">schwach erkannt</span>' : ""}</div><div>${own.map((k) => codingHtml(it, k)).join("")}</div></div>`;
   }).join("");
   const toggle = m.iterations.map((i) => `<button type="button" data-iteration="${i.number}" aria-pressed="${i === it}">${i.number}. Iteration (${i.codings.length})</button>`).join("");
