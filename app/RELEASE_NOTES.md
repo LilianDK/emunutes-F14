@@ -10,6 +10,9 @@ emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsan
 
 ## Versionen
 
+### 0.3.4
+- Oben auf jeder Seite steht jetzt der Hinweis, dass emunutes-F14 ein Prototyp ist und gerade nutzerzentrierte Tests laufen
+
 ### 0.3.3
 - Sicherheit: Pakete für Webserver und Datei-Uploads in App und Audio-Dienst aktualisiert (FastAPI, Starlette, uvicorn, python-multipart). Damit sind 14 bekannte Schwachstellen behoben, an der Bedienung ändert sich nichts
 
