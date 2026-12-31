@@ -54,7 +54,7 @@ async function file(path) {
 
 export const api = {
   health: () => request("api/health"),
-  releaseNotes: () => request("api/release-notes"),
+  releaseNotes: (lang) => request(`api/release-notes?lang=${lang}`),
   getProfiles: () => request("api/profiles"),
   createProfile: (profile) => request("api/profiles", json("POST", profile)),
   updateProfile: (id, profile) => request(`api/profiles/${id}`, json("PUT", profile)),

@@ -1,4 +1,4 @@
-// Release Notes: Info-Symbol neben der Versionsnummer, Text aus app/RELEASE_NOTES.md
+// Release Notes: Info-Symbol neben der Versionsnummer, Text aus app/RELEASE_NOTES.md, auf Englisch aus app/RELEASE_NOTES.en.md
 import { $, esc } from "./dom.js";
 import { api } from "./api.js";
 
@@ -22,7 +22,7 @@ function render(markdown) {
 async function open() {
   const body = $("notes-body");
   try {
-    const { markdown } = await api.releaseNotes();
+    const { markdown } = await api.releaseNotes(Lang.current);
     body.innerHTML = render(markdown) || "<p>Noch keine Release Notes.</p>";
   } catch (err) {
     body.textContent = err.message;

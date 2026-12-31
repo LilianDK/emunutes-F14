@@ -43,6 +43,7 @@ from categories import FORMS
 HERE = Path(__file__).parent
 # Versionsnummer steht in app/VERSION (bei jeder Änderung hochzählen), Release Notes in app/RELEASE_NOTES.md
 VERSION = (HERE / "VERSION").read_text(encoding="utf-8").strip()
+NOTES = {"de": "RELEASE_NOTES.md", "en": "RELEASE_NOTES.en.md"}
 BUILD = os.getenv("APP_BUILD", "").strip()  # im Cluster der Image-Tag (sha-…), nur in /api/health
 MAX_BYTES = config.MAX_UPLOAD_MB * 1024 * 1024
 PART_MAX_BYTES = 4 * 1024 * 1024   # eine Minute WAV sind knapp 2 MB
@@ -81,8 +82,8 @@ async def health():
 
 
 @app.get("/api/release-notes")
-def release_notes():
-    return {"version": VERSION, "markdown": (HERE / "RELEASE_NOTES.md").read_text(encoding="utf-8")}
+def release_notes(lang: Literal["de", "en"] = "de"):
+    return {"version": VERSION, "markdown": (HERE / NOTES[lang]).read_text(encoding="utf-8")}
 
 
 # ---------- Kodierprofile ----------

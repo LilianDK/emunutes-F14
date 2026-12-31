@@ -2,13 +2,17 @@
 
 <!-- Hier pflegen. Aufbau: "## Abschnitt", "### Unterabschnitt" (z. B. eine Version), Stichpunkte mit "- ",
      sonst normaler Absatz. Neue Versionen oben unter "## Versionen" eintragen.
-     Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer. -->
+     Der Text erscheint in der App beim Klick auf das Info-Symbol neben der Versionsnummer.
+     Die englische Fassung steht in RELEASE_NOTES.en.md und bekommt dieselben Versionen. -->
 
 ## Zusammenfassung
 
 emunutes-F14 schreibt Gespräche mit, kodiert sie mit der qualitativen Inhaltsanalyse nach Mayring und erstellt daraus ein Protokoll. Whisper wandelt die Aufnahme in Text um, ein Sprachmodell übernimmt Kodierung und Protokoll. Beide Modelle laufen auf eigenen Servern und sind austauschbar.
 
 ## Versionen
+
+### 0.4.0
+- Die ganze App gibt es jetzt auch auf Englisch: Der Knopf „EN“ oder „DE“ oben rechts schaltet die Sprache um, der Browser merkt sich die Wahl
 
 ### 0.3.4
 - Oben auf jeder Seite steht jetzt der Hinweis, dass emunutes-F14 ein Prototyp ist und gerade nutzerzentrierte Tests laufen

@@ -27,7 +27,7 @@ export function statusHtml(m) {
   return `<span class="status-run">${STEPS[m.status]}${part} …</span>${bar}`;
 }
 
-const day = (iso) => iso.split("-").reverse().join(".");
+const day = (iso) => iso.split("-").reverse().join(Lang.current === "en" ? "/" : ".");
 
 function render() {
   $("meeting-count").textContent = state.meetings.length;
@@ -36,7 +36,7 @@ function render() {
   $("table-wrap").hidden = !state.meetings.length;
   $("meeting-rows").innerHTML = state.meetings.map((m) => `
     <tr data-id="${m.id}" class="${m.id === state.selectedId ? "selected" : ""}">
-      <td><button class="row-open" type="button">${esc(title(m))}</button>${m.participants ? `<span class="sub">${esc(m.participants)}</span>` : ""}</td>
+      <td><button class="row-open" type="button"${m.title || m.filename ? ' translate="no"' : ""}>${esc(title(m))}</button>${m.participants ? `<span class="sub" translate="no">${esc(m.participants)}</span>` : ""}</td>
       <td>${day(m.date)}</td>
       <td>${m.duration ? timecode(m.duration) : "–"}</td>
       <td>${statusHtml(m)}</td>
@@ -85,6 +85,7 @@ export async function initMeetings() {
     if (button) onDelete(button.dataset.delete, row.dataset.id);
     else if (row && !row.classList.contains("row-confirm")) select(row.dataset.id);
   });
+  document.addEventListener("lang:change", render);
   document.addEventListener("meetings-changed", (e) => (e.detail.id === undefined ? refresh() : select(e.detail.id).then(refresh)));
   await refresh();
   const last = settings.get("meeting");

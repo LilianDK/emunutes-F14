@@ -93,7 +93,7 @@ export function startLog(getId, onState) {
     const now = `${paragraphs - s.uncoded}/${s.uncoded > 0}`;
     if (now !== progress) { progress = now; since = performance.now(); }
     const text = codingStatus(s, paragraphs > 0, (performance.now() - since) / 1000);
-    if (status.textContent !== text) status.textContent = text;
+    if (Lang.source(status) !== text) status.textContent = text;
     status.classList.toggle("warn", Boolean(s.coding_error));
   }
   showStatus({ uncoded: 0 });

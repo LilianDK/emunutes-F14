@@ -1,193 +1,207 @@
 # emunutes-F14
 
-Gespräche mitschreiben, nach Mayring kodieren und zusammenfassen, mit eigenem Whisper und eigenem LLM.
+Transcribe conversations, code them following Mayring and summarise them, with your own Whisper and your own LLM.
 
-Die Weboberfläche nimmt über das Mikrofon auf oder nimmt eine Audio- oder Videodatei an. Whisper wandelt den Ton in Text um,
-ein LLM kodiert den Text und schreibt das Protokoll. Beide Modelle sind über die OpenAI-kompatible Schnittstelle angebunden
-und austauschbar. Technik und Aufbau folgen [quackflow-F14](https://github.com/LilianDK/quackflow-F14).
+The web interface records through the microphone or accepts an audio or video file. Whisper turns the sound into text,
+an LLM codes the text and writes the minutes. Both models are connected through the OpenAI-compatible API
+and can be exchanged. Technology and structure follow [quackflow-F14](https://github.com/LilianDK/quackflow-F14).
 
 ```
-Browser ──► app (FastAPI, :8766) ──► audio (FastAPI, :8001)               Datei → Abschnitte (ffmpeg)
+Browser ──► app (FastAPI, :8766) ──► audio (FastAPI, :8001)               file → sections (ffmpeg)
                      │
-                     ├────────────► Whisper  /v1/audio/transcriptions     Ton → Rohfassung mit Zeitmarken
-                     └────────────► LLM      /v1/chat/completions         Rohfassung → Kodierung → Protokoll
+                     ├────────────► Whisper  /v1/audio/transcriptions     sound → raw transcript with time stamps
+                     └────────────► LLM      /v1/chat/completions         raw transcript → coding → minutes
 ```
 
-## Start
+## Getting started
 
 ```bash
-docker login dhi.io         # einmalig, mit kostenlosem Docker-Konto
-cp .env.example .env        # WHISPER_* und LLM_* eintragen
+docker login dhi.io         # once, with a free Docker account
+cp .env.example .env        # fill in WHISPER_* and LLM_*
 docker compose up -d --build
 ```
 
-Dann http://localhost:8766 öffnen. Die Statuszeile zeigt, ob Whisper, LLM und Audio-Dienst erreichbar sind.
+Then open http://localhost:8766. The status line shows whether Whisper, the LLM and the audio service are reachable.
 
-**Gehärtete Images:** App und Audio-Dienst bauen auf [Docker Hardened Images](https://docs.docker.com/dhi/) von `dhi.io` auf.
-Sie enthalten weder Shell noch Paketmanager und laufen als Benutzer `nonroot` (65532). `docker compose exec app sh` geht
-deshalb nicht, zur Fehlersuche hilft `docker debug` oder im Cluster `kubectl debug`.
+**Hardened images:** App and audio service build on [Docker Hardened Images](https://docs.docker.com/dhi/) from `dhi.io`.
+They contain neither a shell nor a package manager and run as the user `nonroot` (65532). `docker compose exec app sh`
+therefore does not work; use `docker debug` for troubleshooting, or `kubectl debug` in the cluster.
 
-**Linux ohne Docker Desktop:** In der `.env` `APP_USER=<uid>:<gid>` auf den Besitzer von `data/` setzen. Hat eine ältere Version
-dort schon Dateien als root angelegt, einmalig `sudo chown -R <uid>:<gid> data` ausführen.
+**Linux without Docker Desktop:** In `.env`, set `APP_USER=<uid>:<gid>` to the owner of `data/`. If an older version has
+already created files there as root, run `sudo chown -R <uid>:<gid> data` once.
 
-**Mikrofon nur über HTTPS:** Browser geben das Mikrofon nur auf `localhost` oder über HTTPS frei. Wer die App von einem
-anderen Rechner aus nutzt, braucht also HTTPS davor.
+**Microphone only over HTTPS:** Browsers release the microphone only on `localhost` or over HTTPS. Anyone using the app from
+another computer therefore needs HTTPS in front of it.
 
-## Bedienung
+## Usage
 
-1. **Kodierprofil wählen**: „Besprechung“, „Auditgespräch“ oder ein eigenes.
-2. **Aufnahme starten** oder eine Datei hochladen. Während der Aufnahme atmen mehrere durchsichtige Formen. Darüber läuft der Mitschnitt hoch:
-   links die Rohfassung, in der Mitte die Kodierung der ersten Iteration, rechts die Themen, die das LLM daraus bildet, je mit
-   kurzer Zusammenfassung und Textstelle. Steht die Kodierung still, nennt die mittlere Spalte den Grund. „Erkennung“ zeigt, wie sicher Whisper zuletzt war.
-   „Verkleinern“ macht die übrige App während der Aufnahme bedienbar.
-3. **Meeting beenden** startet die zweite Iteration und das Protokoll.
-4. **Prüfen**: Jede Aussage hat eine Zeitmarke. Ein Klick darauf öffnet die Stelle in der Rohfassung.
-5. **Exportieren** als HTML (zum Lesen und Weitergeben) oder JSON (zum Weiterverarbeiten). Beide enthalten Protokoll,
-   Kategoriensystem, beide Iterationen und die Rohfassung.
+1. **Choose a coding profile**: “Meeting”, “Audit interview” or your own.
+2. **Start recording** or upload a file. During the recording several transparent shapes breathe. The live transcript scrolls above them:
+   the raw transcript on the left, the coding of the first iteration in the middle, and on the right the topics the LLM forms from it, each with a
+   short summary and passage. If coding stands still, the middle column names the reason. “Recognition” shows how confident Whisper was most recently.
+   “Minimise” makes the rest of the app usable during the recording.
+3. **End meeting** starts the second iteration and the minutes.
+4. **Check**: Every statement has a time stamp. Clicking it opens the passage in the raw transcript.
+5. **Export** as HTML (for reading and passing on) or JSON (for further processing). Both contain the minutes, the
+   category system, both iterations and the raw transcript.
 
-Löschen geht über den Papierkorb in der Liste oder in der Ansicht rechts, jeweils nach einer Rückfrage. Danach sind Aufnahme,
-Rohfassung, Kodierungen und Protokoll endgültig weg.
+Delete with the bin icon in the list or in the view on the right, each time after a confirmation. The recording,
+raw transcript, codings and minutes are then gone for good.
 
-## Kodierung nach Mayring
+## Languages
 
-Die App verbindet beide Wege der Inhaltsanalyse: Während der Aufnahme bildet sie Themen induktiv aus dem Material, danach
-kodiert sie das ganze Gespräch nach den vorgegebenen Kategorien des Kodierprofils.
+The interface is available in German and English. The button in the header shows the language you can switch to (“EN” or “DE”).
+The browser remembers the choice; without one, the app starts in German. Switching keeps everything that has been typed.
 
-| Schritt | Wann | Was passiert |
+- The switch covers the interface, the messages of the server and the release notes.
+- Transcripts, codings, minutes, profile names and everything else that people or the models wrote stay as they are.
+- The language of a recording is a separate setting in the form “New meeting”.
+
+German is the language in the code. The English texts are in `app/static/js/lang-en.js` (German text → English text), and
+`app/static/js/lang.js` applies them to the page. Elements with `translate="no"` are never translated.
+`app/tests/test_lang.py` fails if a text of the page or a message of the server has no English version.
+
+## Coding following Mayring
+
+The app combines both ways of content analysis: during the recording it forms topics inductively from the material, afterwards
+it codes the whole conversation using the predefined categories of the coding profile.
+
+| Step | When | What happens |
 |---|---|---|
-| Erste Iteration | während der Aufnahme | Jede Aussage wird paraphrasiert und einem Thema zugeordnet. Themen entstehen aus dem Gespräch, ähnliche werden zusammengelegt, jedes hat eine kurze Zusammenfassung |
-| Zweite Iteration | nach „Meeting beenden“ | Das ganze Material wird nach dem Kodierprofil kodiert, die erste Iteration dient als Hilfe |
-| Je Kategorie | danach | Kurze Zusammenfassung jeder Kategorie |
-| Reduktion | danach | Doppelte und bedeutungsgleiche Aussagen werden zusammengefasst, daraus entsteht das Protokoll |
+| First iteration | during the recording | Every statement is paraphrased and assigned to a topic. Topics emerge from the conversation, similar ones are merged, and each has a short summary |
+| Second iteration | after “End meeting” | All the material is coded using the coding profile, with the first iteration as an aid |
+| Per category | afterwards | Short summary of every category |
+| Reduction | afterwards | Duplicate statements and statements with the same meaning are merged, which results in the minutes |
 
-Fallen bei der Reduktion Beschlüsse, Aufgaben oder offene Fragen weg, ergänzt die App sie wieder. Zitate, die nicht in der
-Rohfassung stehen, werden erkannt. Die erste Iteration bleibt gespeichert, zwischen beiden lässt sich umschalten.
+If decisions, tasks or open questions are lost during the reduction, the app adds them again. Quotes that are not in the
+raw transcript are detected. The first iteration stays stored, and you can switch between the two.
 
-Das ersetzt keine wissenschaftliche Auswertung: Es kodiert ein Modell, ohne zweite kodierende Person und ohne Maß für die
-Übereinstimmung.
+This does not replace a scientific evaluation: a model does the coding, without a second human coder and without a measure of
+agreement.
 
-## Kodierprofile
+## Coding profiles
 
-Ein Profil besteht aus Kategorien und einem System-Prompt. Zu jeder Kategorie gehören Name, Definition, Ankerbeispiel,
-Kodierregel und die Form im Protokoll (Liste, Aufgaben mit Zuständigen und Frist, Themen). Die beiden Vorlagen lassen sich
-anpassen und zurücksetzen, eigene Profile kommen dazu.
+A profile consists of categories and a system prompt. Every category has a name, a definition, an anchor example,
+a coding rule and its form in the minutes (list, tasks with responsible person and deadline, topics). The two templates can be
+adjusted and reset, and you can add your own profiles.
 
-„Neu auswerten“ wendet ein Profil auf ein vorhandenes Gespräch an. Nur die zweite Iteration läuft neu, die Themen bleiben.
-Gespräche aus Versionen vor 0.3.0 bekommen Themen, wenn sie mit einem anderen Profil neu ausgewertet werden.
+“Analyse again” applies a profile to an existing conversation. Only the second iteration runs again, the topics stay.
+Conversations from versions before 0.3.0 get topics when they are evaluated again with a different profile.
 
-Profile und Gespräche gelten je Browser. Die App hat keine Anmeldung: Die Oberfläche erzeugt eine zufällige Kennung und
-schickt sie als Header `X-Workspace` mit. **Sie trennt die Daten, ist aber kein Zugriffsschutz.** Wer die Browserdaten
-löscht oder den Browser wechselt, sieht seine bisherigen Gespräche nicht mehr.
+Profiles and conversations apply per browser. The app has no sign-in: the interface generates a random identifier and
+sends it as the header `X-Workspace`. **It separates the data but is no access protection.** Anyone who deletes the browser
+data or changes browser no longer sees their previous conversations.
 
-## Lange Termine
+## Long meetings
 
-- Die Aufnahme geht laufend in Stücken von 8 bis 28 Sekunden an den Server, geschnitten wird in Sprechpausen.
-- Fällt die Verbindung aus, sammelt der Browser die Stücke und schickt sie nach. Wird der Tab in dieser Zeit geschlossen,
-  gehen die noch nicht gesendeten Stücke verloren.
-- Lange Texte werden in Abschnitten von `LLM_MAX_CHARS` Zeichen kodiert und danach zusammengeführt, nichts wird abgeschnitten.
-- Nach einem Neustart des Servers läuft eine angefangene Verarbeitung weiter.
+- The recording continuously goes to the server in pieces of 8 to 28 seconds, cut during pauses in speech.
+- If the connection fails, the browser collects the pieces and sends them later. If the tab is closed during this time,
+  the pieces not yet sent are lost.
+- Long texts are coded in sections of `LLM_MAX_CHARS` characters and then merged; nothing is cut off.
+- After a restart of the server, processing that had started continues.
 
-## Whisper anschließen
+## Connecting Whisper
 
-Es passt jeder Server mit `/v1/audio/transcriptions`. Am besten liefert er `verbose_json`, sonst fehlen genaue
-Zeitmarken und die Anzeige der Erkennungsqualität.
+Any server with `/v1/audio/transcriptions` works. Ideally it returns `verbose_json`; otherwise exact
+time stamps and the display of recognition quality are missing.
 
 | Server | `WHISPER_BASE_URL` | `WHISPER_MODEL` |
 |---|---|---|
 | vLLM | `http://<server>:8000/v1` | `openai/whisper-large-v3` |
 | speaches (faster-whisper) | `http://<server>:8000/v1` | `Systran/faster-whisper-large-v3` |
 
-speaches als Container mitstarten und das Modell einmalig laden:
+Start speaches as a container alongside the app and load the model once:
 
 ```bash
 docker compose --profile whisper up -d
 curl -X POST http://localhost:8010/v1/models/Systran/faster-whisper-large-v3
 ```
 
-Danach in der `.env` `WHISPER_BASE_URL=http://whisper:8000/v1` und `WHISPER_MODEL=Systran/faster-whisper-large-v3` setzen
-und `docker compose up -d` ausführen. Ohne Grafikkarte ist large-v3 meist zu langsam für den Mitschnitt in Echtzeit. Die App
-zeigt dann den Rückstand an und holt ihn nach dem Ende auf.
+Then set `WHISPER_BASE_URL=http://whisper:8000/v1` and `WHISPER_MODEL=Systran/faster-whisper-large-v3` in `.env`
+and run `docker compose up -d`. Without a graphics card, large-v3 is usually too slow for a real-time transcript. The app
+then shows the backlog and catches up after the end.
 
-## LLM anschließen
+## Connecting the LLM
 
-| Wo läuft das Modell? | `LLM_BASE_URL` |
+| Where does the model run? | `LLM_BASE_URL` |
 |---|---|
-| Ollama auf demselben Rechner | `http://host.docker.internal:11434/v1` |
-| LM Studio auf demselben Rechner | `http://host.docker.internal:1234/v1` |
-| Ollama als Container in diesem Projekt | `http://ollama:11434/v1` |
-| Server im internen Netz | z. B. `https://llm.intern.example/v1` |
+| Ollama on the same computer | `http://host.docker.internal:11434/v1` |
+| LM Studio on the same computer | `http://host.docker.internal:1234/v1` |
+| Ollama as a container in this project | `http://ollama:11434/v1` |
+| Server in the internal network | e.g. `https://llm.intern.example/v1` |
 
 ```bash
 docker compose --profile ollama up -d
 docker compose exec ollama ollama pull gemma4
 ```
 
-Der Ollama-Container kommt ebenfalls von `dhi.io` und speichert Modelle im Volume `ollama-home`. Wer ihn schon vor Version 0.3.2
-genutzt hat, lädt das Modell einmal neu und kann das alte Volume `emunutes-f14_ollama` löschen.
+The Ollama container also comes from `dhi.io` and stores models in the volume `ollama-home`. Anyone who used it before version 0.3.2
+loads the model again once and can delete the old volume `emunutes-f14_ollama`.
 
-**Ollama und lange Abschnitte:** Ollama kürzt zu lange Prompts ohne Fehlermeldung. Deshalb `OLLAMA_CONTEXT_LENGTH=16384`
-setzen (im mitgelieferten Container schon eingestellt) oder `LLM_MAX_CHARS` verkleinern.
+**Ollama and long sections:** Ollama shortens prompts that are too long without an error message. Therefore set `OLLAMA_CONTEXT_LENGTH=16384`
+(already set in the container provided) or reduce `LLM_MAX_CHARS`.
 
-**Internes Zertifikat:** Das Zertifikat in den Container einbinden und `SSL_CERT_FILE` darauf zeigen lassen. Nur wenn das nicht
-geht, `WHISPER_VERIFY_TLS=false` oder `LLM_VERIFY_TLS=false` setzen. Die App prüft dann nicht mehr, ob wirklich der eigene
-Server antwortet.
+**Internal certificate:** Mount the certificate into the container and point `SSL_CERT_FILE` to it. Only if this is not
+possible, set `WHISPER_VERIFY_TLS=false` or `LLM_VERIFY_TLS=false`. The app then no longer checks whether it is really your own
+server that answers.
 
-**Die Live-Kodierung bleibt leer?** Die mittlere Spalte nennt den Grund. Häufig sind ein internes Zertifikat (siehe oben), eine
-falsche `LLM_BASE_URL` (mit `/v1` am Ende) oder ein falscher Modellname. Im Log der App steht dazu eine Zeile
-`Live-Kodierung: …`.
+**The live coding stays empty?** The middle column names the reason. Common causes are an internal certificate (see above), a
+wrong `LLM_BASE_URL` (with `/v1` at the end) or a wrong model name. The log of the app contains a line
+`Live-Kodierung: …` about it.
 
-## Einstellungen
+## Settings
 
-Alle Werte stehen mit Erklärung in [`.env.example`](.env.example), im Cluster unter `whisper.*`, `llm.*` und `langfuse.*` in
-den Helm-Werten.
+All values are explained in [`.env.example`](.env.example); in the cluster they are under `whisper.*`, `llm.*` and `langfuse.*` in
+the Helm values.
 
-| Variable | Standard | Bedeutung |
+| Variable | Default | Meaning |
 |---|---|---|
-| `WHISPER_BASE_URL`, `WHISPER_MODEL`, `WHISPER_API_KEY` | Port 8000, `openai/whisper-large-v3` | Whisper-Server |
-| `WHISPER_CHUNK_SECONDS` | 300 | Länge der Abschnitte bei hochgeladenen Dateien |
-| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Port 11434, `gemma4` | LLM-Server |
-| `LLM_MAX_CHARS` | 12000 | Größe der Abschnitte für die Kodierung |
-| `LLM_JSON_MODE` | true | `false` fragt immer ohne `response_format`. Kennt der Server es nicht, merkt die App das selbst |
-| `MAX_UPLOAD_MB` | 1000 | größte erlaubte Datei |
-| `LANGFUSE_LOG_CONTENT` | false | `true` schickt Gesprächsinhalte an Langfuse |
+| `WHISPER_BASE_URL`, `WHISPER_MODEL`, `WHISPER_API_KEY` | port 8000, `openai/whisper-large-v3` | Whisper server |
+| `WHISPER_CHUNK_SECONDS` | 300 | length of the sections for uploaded files |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | port 11434, `gemma4` | LLM server |
+| `LLM_MAX_CHARS` | 12000 | size of the sections for coding |
+| `LLM_JSON_MODE` | true | `false` always asks without `response_format`. If the server does not know it, the app notices by itself |
+| `MAX_UPLOAD_MB` | 1000 | largest file allowed |
+| `LANGFUSE_LOG_CONTENT` | false | `true` sends the contents of conversations to Langfuse |
 
-## Datenschutz
+## Data protection
 
-- **Nur mit Zustimmung aufnehmen.** Nicht öffentlich gesprochene Worte ohne Einwilligung aufzunehmen, ist in Deutschland
-  strafbar (§ 201 StGB). Die App weist darauf hin, holt die Zustimmung aber nicht ein.
-- Der Server löscht den Ton, sobald alles transkribiert ist. Die Oberfläche hält die Aufnahme nur zum Anhören im
-  geöffneten Tab. Rohfassung, Kodierungen und Protokoll bleiben, bis sie jemand löscht. Eine Löschfrist gibt es nicht.
-- Ton und Text gehen nur an die eingetragenen Server. Mit Langfuse-Keys werden Dauer, Tokens und Status übertragen, Inhalte
-  nur mit `LANGFUSE_LOG_CONTENT=true`.
-- Es gibt keine Anmeldung. Für vertrauliche Gespräche gehört die App hinter einen Zugriffsschutz.
+- **Only record with consent.** Recording words not spoken in public without consent is a criminal offence in Germany
+  (section 201 of the Criminal Code). The app points this out but does not obtain the consent.
+- The server deletes the sound as soon as everything has been transcribed. The interface keeps the recording only for listening in the
+  open tab. Raw transcript, codings and minutes stay until someone deletes them. There is no retention period.
+- Sound and text only go to the servers entered. With Langfuse keys, duration, tokens and status are transferred, contents
+  only with `LANGFUSE_LOG_CONTENT=true`.
+- There is no sign-in. For confidential conversations the app belongs behind an access control.
 
-## Grenzen
+## Limits
 
-- Keine Sprechererkennung: Die Rohfassung zeigt nicht, wer spricht. Zuständige stehen nur im Protokoll, wenn der Name fällt.
-- Whisper kann bei Stille oder Lärm Sätze erfinden. Bekannte Fälle filtert die App, alle erkennt sie nicht.
-- Die Aufnahme nutzt das Mikrofon des Geräts, nicht den Ton einer Videokonferenz.
+- No speaker recognition: the raw transcript does not show who is speaking. Responsible people are only in the minutes if the name is mentioned.
+- Whisper can invent sentences during silence or noise. The app filters known cases but does not recognise all of them.
+- The recording uses the microphone of the device, not the sound of a video conference.
 
 ## API
 
-| Dienst | Endpunkt | Zweck |
+| Service | Endpoint | Purpose |
 |---|---|---|
-| app | `GET/POST /api/meetings` | Gespräche auflisten, Datei hochladen |
-| app | `GET/DELETE /api/meetings/{id}` | Gespräch lesen oder löschen |
-| app | `POST /api/meetings/{id}/process` | neu auswerten |
-| app | `GET /api/meetings/{id}/export.html` und `.json` | Export |
-| app | `POST /api/recordings` | Aufnahme beginnen |
-| app | `PUT /api/recordings/{id}/parts/{n}` | Stück der Aufnahme (WAV, 16 kHz) |
-| app | `GET /api/recordings/{id}/live` | Mitschnitt und erste Iteration |
-| app | `POST /api/recordings/{id}/finish` | Meeting beenden |
-| app | `GET/POST /api/profiles`, `PUT/DELETE /api/profiles/{id}` | Kodierprofile |
-| app | `GET /api/health` | Erreichbarkeit von Whisper, LLM und Audio-Dienst |
-| audio | `POST /split` | Audio oder Video → ZIP mit WAV-Abschnitten |
+| app | `GET/POST /api/meetings` | list conversations, upload a file |
+| app | `GET/DELETE /api/meetings/{id}` | read or delete a conversation |
+| app | `POST /api/meetings/{id}/process` | evaluate again |
+| app | `GET /api/meetings/{id}/export.html` and `.json` | export |
+| app | `POST /api/recordings` | start a recording |
+| app | `PUT /api/recordings/{id}/parts/{n}` | piece of the recording (WAV, 16 kHz) |
+| app | `GET /api/recordings/{id}/live` | live transcript and first iteration |
+| app | `POST /api/recordings/{id}/finish` | end the meeting |
+| app | `GET/POST /api/profiles`, `PUT/DELETE /api/profiles/{id}` | coding profiles |
+| app | `GET /api/health` | reachability of Whisper, LLM and audio service |
+| app | `GET /api/release-notes?lang=de` or `en` | release notes in the given language |
+| audio | `POST /split` | audio or video → ZIP with WAV sections |
 
-Swagger-Doku: http://localhost:8766/docs
+Swagger documentation: http://localhost:8766/docs
 
-## Lokale Entwicklung ohne Docker
+## Local development without Docker
 
-Braucht Python 3.12 und ffmpeg. `tools/mock_ai.py` spielt Whisper und LLM vor, echte Modelle sind nicht nötig.
+Requires Python 3.12 and ffmpeg. `tools/mock_ai.py` simulates Whisper and the LLM, real models are not needed.
 
 ```bash
 pip install -r audio/requirements-dev.txt -r app/requirements-dev.txt
@@ -197,35 +211,35 @@ uvicorn tools.mock_ai:app --port 11434 &
   LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=mock-llm uvicorn main:app --port 8766)
 ```
 
-Tests: `(cd app && python -m pytest -q)` und `(cd audio && python -m pytest -q)`.
+Tests: `(cd app && python -m pytest -q)` and `(cd audio && python -m pytest -q)`.
 
 ## Docker Hub
 
-`.github/workflows/docker-hub.yml` baut bei jedem Push auf `main` die Images `<benutzer>/emunutes-f14-app` und
-`<benutzer>/emunutes-f14-audio`, lädt sie hoch und schreibt das neue Tag in die Helm-Werte. Dafür im GitHub-Repository unter
-*Settings > Secrets and variables > Actions* `DOCKERHUB_USERNAME` und `DOCKERHUB_TOKEN` anlegen. Das Token dient auch als
-Anmeldung bei `dhi.io`. Vor dem Hochladen startet `tools/smoke.sh` jedes Image und prüft es. Für Pull Requests aus Forks
-läuft der Workflow nicht, weil sie keine Secrets bekommen.
+On every push to `main`, `.github/workflows/docker-hub.yml` builds the images `<user>/emunutes-f14-app` and
+`<user>/emunutes-f14-audio`, uploads them and writes the new tag into the Helm values. For this, create `DOCKERHUB_USERNAME` and
+`DOCKERHUB_TOKEN` in the GitHub repository under *Settings > Secrets and variables > Actions*. The token also serves as the
+sign-in for `dhi.io`. Before the upload, `tools/smoke.sh` starts every image and checks it. The workflow does not run for pull requests
+from forks because they do not get any secrets.
 
-Mit fertigen Images starten:
+Start with the finished images:
 
 ```bash
-DOCKERHUB_USER=<benutzer> docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d
+DOCKERHUB_USER=<user> docker compose -f docker-compose.yml -f docker-compose.hub.yml up -d
 ```
 
-## Kubernetes mit Helm und Argo CD
+## Kubernetes with Helm and Argo CD
 
-Der Chart liegt in [`charts/emunutesf14`](charts/emunutesf14), die Argo-CD-Anwendung in
-[`argocd/application.yaml`](argocd/application.yaml). Vor dem ersten Sync in
-[`values-prod.yaml`](charts/emunutesf14/values-prod.yaml) `whisper.*` und `llm.*` auf die eigenen Server einstellen.
+The chart is in [`charts/emunutesf14`](charts/emunutesf14), the Argo CD application in
+[`argocd/application.yaml`](argocd/application.yaml). Before the first sync, set `whisper.*` and `llm.*` in
+[`values-prod.yaml`](charts/emunutesf14/values-prod.yaml) to your own servers.
 
-Beide Dateien gehen von einem Repository `LilianDK/emunutes-F14` aus. Liegt es woanders, dort `repoURL` anpassen.
+Both files assume a repository `LilianDK/emunutes-F14`. If it is located elsewhere, adjust `repoURL` there.
 
-- **Datenspeicher:** ein PVC (5 Gi), deshalb genau ein Pod für die App. Es bleibt erhalten, wenn die App gelöscht wird.
-- **Sicherheit:** Container laufen ohne Root-Rechte mit schreibgeschütztem Dateisystem (nur `/data` und `/tmp` beschreibbar).
-- **Zugriff von außen:** über die HTTPRoute der Plattform auf den Service `emunutesf14` (Port 80). Sie muss Uploads bis
-  `MAX_UPLOAD_MB` durchlassen.
-- **Geheime Werte** gehören nicht ins Repository, sondern in ein Secret:
+- **Data storage:** one PVC (5 Gi), therefore exactly one pod for the app. It is kept when the app is deleted.
+- **Security:** containers run without root rights and with a read-only file system (only `/data` and `/tmp` are writable).
+- **Access from outside:** through the HTTPRoute of the platform to the service `emunutesf14` (port 80). It must allow uploads up to
+  `MAX_UPLOAD_MB`.
+- **Secret values** do not belong in the repository but in a secret:
 
 ```bash
 kubectl create namespace emunutesf14
@@ -233,38 +247,40 @@ kubectl -n emunutesf14 create secret generic emunutesf14-secrets \
   --from-literal=WHISPER_API_KEY=... --from-literal=LLM_API_KEY=...
 ```
 
-Lokal prüfen: `helm lint charts/emunutesf14 -f charts/emunutesf14/values-prod.yaml --strict`
+Check locally: `helm lint charts/emunutesf14 -f charts/emunutesf14/values-prod.yaml --strict`
 
-## Aussehen anpassen
+## Adjusting the look
 
-Farben, Schriften und Abstände stehen in `app/static/css/theme.css`, die Farben der Aufnahme-Ansicht dort unter `--orb-…` und `--sky-…`.
-Die drei atmenden Formen haben die Farben `--orb-1` bis `--orb-3`, jeweils mit `-light` und `-shade`. Größen, Drehung und Atem stehen am Anfang von `app/static/js/orb.js`.
+Colours, fonts and spacing are in `app/static/css/theme.css`, the colours of the recording view under `--orb-…` and `--sky-…` there.
+The three breathing shapes have the colours `--orb-1` to `--orb-3`, each with `-light` and `-shade`. Sizes, rotation and breathing are at the beginning of `app/static/js/orb.js`.
 
-## Versionsnummer, Release Notes und SBOM
+## Version number, release notes and SBOM
 
-Die Version steht in `app/VERSION`, die Release Notes in `app/RELEASE_NOTES.md`; beides zeigt die App über das Info-Symbol.
-Nach Änderungen an den `requirements.txt` `tools/sbom.sh` ausführen und `sbom/` mit committen.
+The version is in `app/VERSION`, the release notes in `app/RELEASE_NOTES.md` (German) and `app/RELEASE_NOTES.en.md` (English); the app shows
+them behind the info icon. Both files get an entry for every version.
+After changes to a `requirements.txt`, run `tools/sbom.sh` and commit `sbom/` as well.
 
-## Aufbau des Codes
+## Structure of the code
 
 ```
-app/                      Haupt-API und Oberfläche
-  main.py                 API-Endpunkte
-  pipeline.py             Ablauf: Transkription, beide Iterationen, Protokoll
-  whisper.py              Aufrufe an Whisper, Filter für erfundene Sätze, Erkennungsqualität
-  llm/                    Prompts, Antwortschema und Aufrufe an das LLM
-  categories.py           Standardkategorien
-  profiles.py             Kodierprofile und Vorlagen
-  export.py               HTML und JSON
-  storage.py              Ablage im Datenordner, getrennt je Browser
-  tests/                  Tests (Whisper und LLM werden simuliert)
-  static/js/              je Bereich ein Modul (recorder, segmenter, orb, livelog, viewer, profiles …)
-audio/                    Microservice: Dateien umwandeln und in Abschnitte teilen
-tools/mock_ai.py          Fake-Server für Whisper und LLM
-tools/smoke.sh            prüft ein fertiges Image
-charts/emunutesf14/       Helm-Chart
+app/                      main API and interface
+  main.py                 API endpoints
+  pipeline.py             sequence: transcription, both iterations, minutes
+  whisper.py              calls to Whisper, filter for invented sentences, recognition quality
+  llm/                    prompts, answer schema and calls to the LLM
+  categories.py           default categories
+  profiles.py             coding profiles and templates
+  export.py               HTML and JSON
+  storage.py              storage in the data folder, separate per browser
+  tests/                  tests (Whisper and the LLM are simulated)
+  static/js/              one module per area (recorder, segmenter, orb, livelog, viewer, profiles …)
+  static/js/lang.js       language button; lang-en.js holds the English texts
+audio/                    microservice: convert files and split them into sections
+tools/mock_ai.py          fake server for Whisper and the LLM
+tools/smoke.sh            checks a finished image
+charts/emunutesf14/       Helm chart
 ```
 
-## Lizenz
+## Licence
 
-MIT, siehe [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

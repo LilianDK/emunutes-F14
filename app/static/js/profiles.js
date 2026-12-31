@@ -93,10 +93,10 @@ async function save(asNew) {
 async function remove(e) {
   const button = e.currentTarget;
   if (!button.dataset.sure) {   // zweiter Klick bestätigt
-    const text = button.textContent;
+    const text = Lang.source(button);   // deutsch, auch wenn gerade der englische Text dasteht
     button.dataset.sure = "1";
     button.textContent = "Wirklich?";
-    setTimeout(() => { delete button.dataset.sure; if (button.textContent === "Wirklich?") button.textContent = text; }, 4000);
+    setTimeout(() => { delete button.dataset.sure; if (Lang.source(button) === "Wirklich?") button.textContent = text; }, 4000);
     return;
   }
   delete button.dataset.sure;
